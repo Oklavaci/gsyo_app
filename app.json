@@ -1,15 +1,19 @@
 {
   "expo": {
-    "name": "gsyo_app",
+    "name": "Group Finance",
     "slug": "gsyo_app",
+    "scheme": "gsyofinance",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.gsyofinance.app"
     },
     "android": {
+      "package": "com.gsyofinance.app",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -20,6 +24,12 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-secure-store",
+      "expo-splash-screen"
+    ]
   }
 }
