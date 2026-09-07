@@ -30,6 +30,13 @@
       "expo-status-bar",
       "expo-secure-store",
       "expo-splash-screen"
-    ]
+    ],
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "03116a72-3095-4eeb-ade7-94ae5a0e2f28"
+      }
+    },
+    "owner": "oklavaci"
   }
 }

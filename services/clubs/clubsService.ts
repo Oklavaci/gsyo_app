@@ -5,7 +5,10 @@ import * as dev from '../../dev/fixtures';
 import type { ClubRow, ClubStatus, MembershipRow } from '../../types/database';
 
 export interface MembershipWithUser extends MembershipRow {
-  users: { id: string; full_name: string; email: string; avatar_url: string | null };
+  // Nullable: PostgREST returns null here (rather than dropping the row) when
+  // the linked profile can't be resolved, e.g. RLS denies visibility or the
+  // public.users row is missing.
+  users: { id: string; full_name: string; email: string; avatar_url: string | null } | null;
 }
 
 export class ClubsServiceError extends Error {}
@@ -17,7 +20,7 @@ function requireData<T>(data: T | null, error: { message: string } | null, conte
 }
 
 /** Clubs the current user has an active or invited membership in, newest first. */
-export async function listMyClubs(): Promise<{ club: ClubRow; membership: MembershipRow }[]> {
+export async function listMyClubs(userId: string): Promise<{ club: ClubRow; membership: MembershipRow }[]> {
   if (isDevMode) {
     const membership = dev.memberships.find((m) => m.user_id === dev.DEV_USER_ID);
     return membership ? [{ club: dev.club, membership }] : [];
@@ -26,6 +29,7 @@ export async function listMyClubs(): Promise<{ club: ClubRow; membership: Member
   const { data, error } = await supabase
     .from('memberships')
     .select('*, clubs(*)')
+    .eq('user_id', userId)
     .in('status', ['ACTIVE', 'INVITED'])
     .order('created_at', { ascending: false });
 

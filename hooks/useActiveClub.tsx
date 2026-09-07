@@ -36,7 +36,7 @@ export function ActiveClubProvider({ children }: { children: React.ReactNode }) 
     setIsLoading(true);
     setError(null);
     try {
-      const result = await listMyClubs();
+      const result = await listMyClubs(user.id);
       setClubs(result);
       const storedId = await AsyncStorage.getItem(LAST_CLUB_STORAGE_KEY);
       const preferred = result.find((r) => r.club.id === storedId) ?? result[0];

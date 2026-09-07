@@ -1,13 +1,20 @@
 import React, { useState } from 'react';
 import { View, StyleSheet, Pressable, Modal, FlatList } from 'react-native';
+import { router } from 'expo-router';
 import { Text } from '../ui/Text';
 import { colors, radii, spacing } from '../ui/theme';
 import { useActiveClub } from '../../hooks/useActiveClub';
+import { signOut } from '../../services/supabase/authService';
 
 export function ClubHeader({ title }: { title: string }) {
   const { activeClub, clubs, setActiveClubId } = useActiveClub();
   const [pickerOpen, setPickerOpen] = useState(false);
   const canSwitch = clubs.length > 1;
+
+  async function handleSignOut() {
+    await signOut();
+    router.replace('/(auth)/sign-in');
+  }
 
   return (
     <View style={styles.row}>
@@ -26,6 +33,11 @@ export function ClubHeader({ title }: { title: string }) {
           </Text>
         </Pressable>
       ) : null}
+      <Pressable onPress={handleSignOut} style={styles.switcher}>
+        <Text variant="caption" tone="accent">
+          Sign out
+        </Text>
+      </Pressable>
 
       <Modal visible={pickerOpen} transparent animationType="fade" onRequestClose={() => setPickerOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setPickerOpen(false)}>

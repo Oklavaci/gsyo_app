@@ -51,7 +51,7 @@ export default function ClubScreen() {
           <Card key={entry.membership.id}>
             <View style={styles.headerRow}>
               <View style={{ flex: 1 }}>
-                <Text variant="h2">{entry.membership.users.full_name}</Text>
+                <Text variant="h2">{entry.membership.users?.full_name ?? 'Unknown member'}</Text>
                 <View style={styles.badges}>
                   {entry.membership.role === 'MANAGER' ? <Badge label="Portfolio Manager" tone="manager" /> : <Badge label="Member" />}
                   {entry.membership.is_admin ? <Badge label="Admin" tone="admin" /> : null}
