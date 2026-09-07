@@ -1,0 +1,11 @@
+project_id = "gsyo_app"
+
+[db]
+port = 54322
+
+[api]
+port = 54321
+
+[auth]
+enabled = true
+site_url = "gsyofinance://"
