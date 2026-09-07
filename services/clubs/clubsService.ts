@@ -1,5 +1,7 @@
 import { supabase } from '../supabase/client';
 import { logAuditEvent } from '../supabase/audit';
+import { isDevMode } from '../../utils/devMode';
+import * as dev from '../../dev/fixtures';
 import type { ClubRow, ClubStatus, MembershipRow } from '../../types/database';
 
 export interface MembershipWithUser extends MembershipRow {
@@ -16,6 +18,11 @@ function requireData<T>(data: T | null, error: { message: string } | null, conte
 
 /** Clubs the current user has an active or invited membership in, newest first. */
 export async function listMyClubs(): Promise<{ club: ClubRow; membership: MembershipRow }[]> {
+  if (isDevMode) {
+    const membership = dev.memberships.find((m) => m.user_id === dev.DEV_USER_ID);
+    return membership ? [{ club: dev.club, membership }] : [];
+  }
+
   const { data, error } = await supabase
     .from('memberships')
     .select('*, clubs(*)')
@@ -33,18 +40,29 @@ export async function listMyClubs(): Promise<{ club: ClubRow; membership: Member
  * so a stranger's email can't be looked up to reveal their name/profile.
  */
 export async function findUserIdByEmail(email: string): Promise<string | null> {
+  if (isDevMode) {
+    const user = dev.users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
+    return user?.id ?? null;
+  }
+
   const { data, error } = await supabase.rpc('find_user_id_by_email', { p_email: email.trim().toLowerCase() });
   if (error) throw new ClubsServiceError(`findUserIdByEmail: ${error.message}`);
   return data ?? null;
 }
 
 export async function getClub(clubId: string): Promise<ClubRow> {
+  if (isDevMode) return dev.club;
+
   const { data, error } = await supabase.from('clubs').select('*').eq('id', clubId).single();
   return requireData(data, error, 'getClub');
 }
 
 /** Unit balances for every active member — the input the ownership/distribution domain functions need. */
 export async function getActiveMemberUnits(clubId: string): Promise<{ membershipId: string; units: string }[]> {
+  if (isDevMode) {
+    return dev.memberships.filter((m) => m.status === 'ACTIVE').map((m) => ({ membershipId: m.id, units: m.current_units }));
+  }
+
   const { data, error } = await supabase
     .from('memberships')
     .select('id, current_units')
@@ -55,6 +73,13 @@ export async function getActiveMemberUnits(clubId: string): Promise<{ membership
 }
 
 export async function listMembers(clubId: string): Promise<MembershipWithUser[]> {
+  if (isDevMode) {
+    return dev.memberships.map((m) => {
+      const user = dev.users.find((u) => u.id === m.user_id)!;
+      return { ...m, users: { id: user.id, full_name: user.full_name, email: user.email, avatar_url: user.avatar_url } };
+    });
+  }
+
   const { data, error } = await supabase
     .from('memberships')
     .select('*, users(id, full_name, email, avatar_url)')

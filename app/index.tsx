@@ -5,11 +5,12 @@ import { useAuth } from '../hooks/useAuth';
 import { Text } from '../components/ui/Text';
 import { colors, spacing } from '../components/ui/theme';
 import { isSupabaseConfigured } from '../services/supabase/client';
+import { isDevMode } from '../utils/devMode';
 
 export default function Index() {
   const { session, isLoading } = useAuth();
 
-  if (!isSupabaseConfigured) {
+  if (!isSupabaseConfigured && !isDevMode) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background, padding: spacing.xl, gap: spacing.sm }}>
         <Text variant="h1">Supabase not configured</Text>

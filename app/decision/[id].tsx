@@ -7,8 +7,8 @@ import { Button } from '../../components/ui/Button';
 import { colors, spacing } from '../../components/ui/theme';
 import { useAuth } from '../../hooks/useAuth';
 import { useActiveClub } from '../../hooks/useActiveClub';
-import { listVotes, castVote } from '../../services/governance/governanceService';
-import { supabase } from '../../services/supabase/client';
+import { listVotes, castVote, getDecision } from '../../services/governance/governanceService';
+import { getActiveMemberUnits } from '../../services/clubs/clubsService';
 import { evaluateDecision } from '../../domain/governance/governanceEngine';
 import type { DecisionRow, VoteRow } from '../../types/database';
 
@@ -28,15 +28,14 @@ export default function DecisionDetail() {
     setIsLoading(true);
     setError(null);
     try {
-      const [{ data: decisionRow, error: decisionError }, voteRows, { count }] = await Promise.all([
-        supabase.from('decisions').select('*').eq('id', id).single(),
+      const [decisionRow, voteRows, memberUnits] = await Promise.all([
+        getDecision(id),
         listVotes(id),
-        supabase.from('memberships').select('id', { count: 'exact', head: true }).eq('club_id', activeClub.id).eq('status', 'ACTIVE'),
+        getActiveMemberUnits(activeClub.id),
       ]);
-      if (decisionError) throw new Error(decisionError.message);
       setDecision(decisionRow);
       setVotes(voteRows);
-      setActiveMemberCount(count ?? 0);
+      setActiveMemberCount(memberUnits.length);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load decision');
     } finally {

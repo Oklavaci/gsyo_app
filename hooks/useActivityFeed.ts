@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useActiveClub } from './useActiveClub';
-import { listTransactions } from '../services/portfolio/portfolioService';
+import { listTransactions, listDistributions } from '../services/portfolio/portfolioService';
 import { listContributions } from '../services/contributions/contributionsService';
-import { supabase } from '../services/supabase/client';
 import type { TransactionType } from '../types/database';
 
 export type ActivityKind = TransactionType | 'CONTRIBUTION' | 'DISTRIBUTION' | 'VALUATION';
@@ -32,10 +31,10 @@ export function useActivityFeed() {
     setIsLoading(true);
     setError(null);
     try {
-      const [transactions, contributions, distributionsRes] = await Promise.all([
+      const [transactions, contributions, distributionsList] = await Promise.all([
         listTransactions(activeClub.id, 100),
         listContributions(activeClub.id),
-        supabase.from('distributions').select('*').eq('club_id', activeClub.id).order('distribution_date', { ascending: false }),
+        listDistributions(activeClub.id),
       ]);
 
       const txnItems: ActivityItem[] = transactions.map((t) => ({
@@ -60,7 +59,7 @@ export function useActivityFeed() {
           isNegativeCashflow: false,
         }));
 
-      const distributionItems: ActivityItem[] = (distributionsRes.data ?? []).map((d: any) => ({
+      const distributionItems: ActivityItem[] = distributionsList.map((d) => ({
         id: d.id,
         kind: 'DISTRIBUTION',
         date: d.distribution_date,

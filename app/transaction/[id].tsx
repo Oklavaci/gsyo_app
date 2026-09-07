@@ -5,20 +5,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from '../../components/ui/Text';
 import { Button } from '../../components/ui/Button';
 import { colors, spacing } from '../../components/ui/theme';
-import { supabase } from '../../services/supabase/client';
+import { getTransactionDetail } from '../../services/portfolio/portfolioService';
 import { formatTRY } from '../../utils/format';
-import type { AssetRow, TransactionRow, UserRow } from '../../types/database';
-
-interface DetailRow {
-  label: string;
-  value: string;
-}
+import type { AssetRow, TransactionRow } from '../../types/database';
 
 export default function TransactionDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [transaction, setTransaction] = useState<TransactionRow | null>(null);
   const [asset, setAsset] = useState<AssetRow | null>(null);
-  const [executor, setExecutor] = useState<UserRow | null>(null);
+  const [executor, setExecutor] = useState<{ full_name: string } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,16 +22,17 @@ export default function TransactionDetail() {
     async function load() {
       setIsLoading(true);
       setError(null);
-      const { data, error: txnError } = await supabase.from('transactions').select('*, assets(*), users:executed_by(*)').eq('id', id).single();
-      if (cancelled) return;
-      if (txnError || !data) {
-        setError(txnError?.message ?? 'Transaction not found');
-      } else {
-        setTransaction(data as unknown as TransactionRow);
-        setAsset((data as any).assets);
-        setExecutor((data as any).users);
+      try {
+        const detail = await getTransactionDetail(id);
+        if (cancelled) return;
+        setTransaction(detail.transaction);
+        setAsset(detail.asset);
+        setExecutor(detail.executor);
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : 'Transaction not found');
+      } finally {
+        if (!cancelled) setIsLoading(false);
       }
-      setIsLoading(false);
     }
     load();
     return () => {

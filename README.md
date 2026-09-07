@@ -49,6 +49,26 @@ not move money, place trades, or provide investment advice.
    npm test
    ```
 
+## Dev mode (no Supabase, no sign-in)
+
+Set `EXPO_PUBLIC_DEV_MODE=true` in `.env` (no Supabase URL/key needed) and run
+`npm run web` / `npm start`. The app skips sign-in entirely and boots straight
+into a seeded 6-member club ("Anadolu Yatırım Kulübü") — all 5 tabs, the
+activity feed, mandate, and governance are populated with realistic fixture
+data computed through the same domain engine the real app uses (see
+`dev/fixtures.ts`).
+
+Reads (positions, contributions, roster, governance, ...) and the main write
+paths (record a contribution, record a transaction — mandate validation
+still runs, schedule a meeting, cast a vote, approve a protocol) work against
+an in-memory store that resets on reload. The club-creation wizard and
+mandate/manager-change flows are not mocked — they still call Supabase and
+will fail without a real project configured, since dev mode already gives
+you an active club to explore.
+
+Never enable this in a real build; it's gated behind an explicit env var and
+bypasses `useAuth` entirely (`hooks/useAuth.tsx`).
+
 ## Status
 
 Implemented per the spec's own milestone gate ("finish and test the Unit/NAV engine

@@ -1,4 +1,6 @@
 import { supabase } from './client';
+import { isDevMode } from '../../utils/devMode';
+import * as dev from '../../dev/fixtures';
 
 /**
  * Records an audit event. audit_events is append-only at the database level
@@ -13,6 +15,20 @@ export async function logAuditEvent(params: {
   entityId?: string | null;
   eventData?: Record<string, unknown>;
 }): Promise<void> {
+  if (isDevMode) {
+    dev.auditEvents.unshift({
+      id: dev.genId('dev-audit'),
+      club_id: params.clubId,
+      user_id: params.userId,
+      event_type: params.eventType,
+      entity_type: params.entityType,
+      entity_id: params.entityId ?? null,
+      event_data: params.eventData ?? {},
+      created_at: new Date().toISOString(),
+    });
+    return;
+  }
+
   const { error } = await supabase.from('audit_events').insert({
     club_id: params.clubId,
     user_id: params.userId,
