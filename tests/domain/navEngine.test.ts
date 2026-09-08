@@ -55,6 +55,36 @@ describe('navEngine', () => {
     });
   });
 
+  describe('three members contributing different amounts on different dates', () => {
+    it('produces ownership proportional to units, not to TRY contributed', () => {
+      // Member A: 10,000 @ NAV 100 -> 100 units (founding contribution).
+      const a = priceContribution(10000, null);
+      expect(a.unitsIssued.toString()).toBe('100');
+
+      // Club grows to NAV 110 before Member B joins with a larger contribution.
+      const b = priceContribution(22000, { portfolioValue: 11000, totalUnits: 100 });
+      expect(b.navAtContribution.toString()).toBe('110');
+      expect(b.unitsIssued.toString()).toBe('200');
+
+      // Club grows again to NAV 121 before Member C joins with a smaller contribution.
+      const totalUnitsAfterB = new Decimal(a.unitsIssued).add(b.unitsIssued); // 300
+      const portfolioValueAfterB = totalUnitsAfterB.mul(110); // 33,000
+      const c = priceContribution(1210, { portfolioValue: portfolioValueAfterB, totalUnits: totalUnitsAfterB });
+      expect(c.navAtContribution.toString()).toBe('110');
+      expect(c.unitsIssued.toString()).toBe('11');
+
+      const totalUnits = totalUnitsAfterB.add(c.unitsIssued); // 311
+      const shareA = computeMemberSharePercentage(a.unitsIssued, totalUnits);
+      const shareB = computeMemberSharePercentage(b.unitsIssued, totalUnits);
+      const shareC = computeMemberSharePercentage(c.unitsIssued, totalUnits);
+
+      // Sums to 1 (within rounding) regardless of each member's contributed amount or date.
+      expect(shareA.add(shareB).add(shareC).toDecimalPlaces(4).toString()).toBe('1');
+      // B contributed 2.2x what A did but at a higher NAV, so B owns exactly 2x A's units, not 2.2x.
+      expect(new Decimal(b.unitsIssued).div(a.unitsIssued).toString()).toBe('2');
+    });
+  });
+
   describe('computeNav', () => {
     it('returns the initial NAV when no units exist yet', () => {
       expect(computeNav(0, 0).toString()).toBe(INITIAL_NAV.toString());

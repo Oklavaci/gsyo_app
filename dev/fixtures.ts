@@ -16,6 +16,7 @@ import type {
   ContributionRow,
   ContributionRulesRow,
   DecisionRow,
+  DistributionMemberRow,
   DistributionRow,
   DistributionRulesRow,
   MandateLimitRow,
@@ -30,6 +31,9 @@ import type {
   ValuationRow,
   VoteRow,
 } from '../types/database';
+import { Decimal } from '../domain/decimal';
+import { computeUnitsIssued } from '../domain/nav/navEngine';
+import { computeAvailableCash, computeDistributableProfit, planDistribution } from '../domain/distributions/distributableProfit';
 
 function monthsAgo(months: number): string {
   const d = new Date();
@@ -83,9 +87,6 @@ export const club: ClubRow = {
   updated_at: monthsAgo(1),
 };
 
-// Total units chosen so that, at the seeded NAV below, total portfolio value
-// lands close to the spec's ₺684,320 example.
-const TOTAL_UNITS = 5765;
 const memberShares: { userId: string; role: 'MEMBER' | 'MANAGER'; isAdmin: boolean; pct: number }[] = [
   { userId: DEV_USER_ID, role: 'MANAGER', isAdmin: true, pct: 0.168 },
   { userId: 'dev-user-2', role: 'MEMBER', isAdmin: false, pct: 0.194 },
@@ -101,38 +102,67 @@ export const memberships: MembershipRow[] = memberShares.map((m, i) => ({
   user_id: m.userId,
   role: m.role,
   is_admin: m.isAdmin,
-  join_date: monthsAgo(14 - i),
+  join_date: monthsAgo(11),
   exit_date: null,
   status: 'ACTIVE',
-  current_units: (TOTAL_UNITS * m.pct).toFixed(6),
-  created_at: monthsAgo(14 - i),
-  updated_at: monthsAgo(1),
+  current_units: '0', // filled in below once the 12-month contribution schedule is priced
+  created_at: monthsAgo(11),
+  updated_at: monthsAgo(0),
 }));
 
 export const DEV_MEMBERSHIP_ID = memberships[0].id;
 
 // ---------------------------------------------------------------------
-// Contributions (one per member at founding, roughly proportional to units)
+// Contributions — a pilot-ready demo history: a founding contribution 11
+// months ago, then 11 further monthly contributions per member (the
+// club's own recommended_monthly_amount). Each is priced at the NAV in
+// effect that month via the same domain engine recordContribution() uses
+// (computeUnitsIssued), so every member's current_units — and therefore
+// their ownership — falls out of the contribution schedule itself; it is
+// never hand-picked.
 // ---------------------------------------------------------------------
-export const contributions: ContributionRow[] = memberships.map((m, i) => ({
-  id: `dev-contribution-${i + 1}`,
-  club_id: DEV_CLUB_ID,
-  member_id: m.id,
-  amount: (Number(m.current_units) * 100).toFixed(2), // issued at the initial NAV of 100
-  contribution_date: m.join_date,
-  nav_at_contribution: '100.000000',
-  units_issued: m.current_units,
-  status: 'CONFIRMED',
-  notes: 'Founding contribution',
-  created_at: m.join_date,
-  created_by: m.user_id,
-}));
+const NAV_PATH: number[] = Array.from({ length: 12 }, (_, i) => 100 + (118.7 - 100) * (i / 11));
+const FOUNDING_POOL = 300000;
+const MONTHLY_CONTRIBUTION = 5000;
+
+export const contributions: ContributionRow[] = [];
+
+memberShares.forEach((m, memberIndex) => {
+  const membership = memberships[memberIndex];
+  let totalUnits = new Decimal(0);
+
+  for (let month = 0; month < 12; month += 1) {
+    const monthsBack = 11 - month;
+    const nav = NAV_PATH[month];
+    const amount = month === 0 ? FOUNDING_POOL * m.pct : MONTHLY_CONTRIBUTION;
+    const unitsIssued = computeUnitsIssued(amount, nav);
+    totalUnits = totalUnits.add(unitsIssued);
+
+    contributions.push({
+      id: `dev-contribution-${memberIndex + 1}-${month + 1}`,
+      club_id: DEV_CLUB_ID,
+      member_id: membership.id,
+      amount: new Decimal(amount).toFixed(2),
+      contribution_date: monthsAgo(monthsBack),
+      nav_at_contribution: new Decimal(nav).toFixed(6),
+      units_issued: unitsIssued.toFixed(6),
+      status: 'CONFIRMED',
+      notes: month === 0 ? 'Founding contribution' : 'Monthly contribution',
+      created_at: monthsAgo(monthsBack),
+      created_by: m.userId,
+    });
+  }
+
+  membership.current_units = totalUnits.toFixed(6);
+});
+
+const TOTAL_UNITS = memberships.reduce((sum, m) => sum.add(m.current_units), new Decimal(0));
 
 // ---------------------------------------------------------------------
 // Valuations (latest one defines current NAV)
 // ---------------------------------------------------------------------
-const CURRENT_NAV = 118.7;
-const CURRENT_PORTFOLIO_VALUE = (TOTAL_UNITS * CURRENT_NAV).toFixed(2);
+const CURRENT_NAV = NAV_PATH[NAV_PATH.length - 1];
+const CURRENT_PORTFOLIO_VALUE = TOTAL_UNITS.mul(CURRENT_NAV).toFixed(2);
 
 export const valuations: ValuationRow[] = [
   {
@@ -161,6 +191,7 @@ export const assets: AssetRow[] = [
   { id: 'asset-gold', symbol: 'ALTIN', name: 'Fiziki Altın', asset_class: 'GOLD', currency: 'TRY', external_identifier: null, created_at: monthsAgo(14) },
   { id: 'asset-bond', symbol: 'HZN', name: 'Hazine Bonosu', asset_class: 'BOND', currency: 'TRY', external_identifier: null, created_at: monthsAgo(14) },
   { id: 'asset-cash', symbol: 'TRY', name: 'Nakit (TRY)', asset_class: 'CASH', currency: 'TRY', external_identifier: null, created_at: monthsAgo(14) },
+  { id: 'asset-deposit', symbol: 'VADELI', name: 'Vadeli Mevduat', asset_class: 'DEPOSIT', currency: 'TRY', external_identifier: null, created_at: monthsAgo(14) },
 ];
 
 function position(id: string, assetId: string, marketValue: number, gainFraction: number, quantity: number): PositionRow {
@@ -191,6 +222,7 @@ export const positions: PositionRow[] = [
   position('dev-position-gold', 'asset-gold', 143707, 0.082, 200),
   position('dev-position-bond', 'asset-bond', 75275, 0.015, 750),
   position('dev-position-cash', 'asset-cash', 47902, 0, 47902),
+  position('dev-position-deposit', 'asset-deposit', 30000, 0, 30000),
 ];
 
 // ---------------------------------------------------------------------
@@ -206,14 +238,44 @@ export const transactions: TransactionRow[] = [
   {
     id: 'dev-txn-2', club_id: DEV_CLUB_ID, asset_id: 'asset-thyao', transaction_type: 'SELL',
     transaction_date: daysAgo(20), quantity: '400', unit_price: '44.50', gross_amount: '17800.00',
-    commission: '53.40', tax: '0', other_fees: '0', net_amount: '17746.60', realized_profit_loss: '2140.60',
+    commission: '53.40', tax: '89.00', other_fees: '0', net_amount: '17657.60', realized_profit_loss: '2051.60',
     executed_by: DEV_USER_ID, notes: null, created_at: daysAgo(20),
   },
   {
     id: 'dev-txn-3', club_id: DEV_CLUB_ID, asset_id: 'asset-asels', transaction_type: 'DIVIDEND',
     transaction_date: daysAgo(45), quantity: '0', unit_price: '0', gross_amount: '1420.00',
     commission: '0', tax: '0', other_fees: '0', net_amount: '1420.00', realized_profit_loss: null,
-    executed_by: DEV_USER_ID, notes: 'TUPRS temettü', created_at: daysAgo(45),
+    executed_by: DEV_USER_ID, notes: 'ASELS temettü', created_at: daysAgo(45),
+  },
+  {
+    id: 'dev-txn-4', club_id: DEV_CLUB_ID, asset_id: 'asset-garan', transaction_type: 'BUY',
+    transaction_date: daysAgo(140), quantity: '1500', unit_price: '40.85', gross_amount: '61275.00',
+    commission: '183.83', tax: '0', other_fees: '0', net_amount: '61458.83', realized_profit_loss: null,
+    executed_by: DEV_USER_ID, notes: null, created_at: daysAgo(140),
+  },
+  {
+    id: 'dev-txn-5', club_id: DEV_CLUB_ID, asset_id: 'asset-xyzfund', transaction_type: 'SELL',
+    transaction_date: daysAgo(95), quantity: '300', unit_price: '61.20', gross_amount: '18360.00',
+    commission: '55.08', tax: '0', other_fees: '0', net_amount: '18304.92', realized_profit_loss: '904.92',
+    executed_by: DEV_USER_ID, notes: 'Partial profit-take', created_at: daysAgo(95),
+  },
+  {
+    id: 'dev-txn-6', club_id: DEV_CLUB_ID, asset_id: 'asset-deposit', transaction_type: 'INTEREST',
+    transaction_date: daysAgo(30), quantity: '0', unit_price: '0', gross_amount: '612.00',
+    commission: '0', tax: '0', other_fees: '0', net_amount: '612.00', realized_profit_loss: null,
+    executed_by: DEV_USER_ID, notes: 'Vadeli mevduat faizi', created_at: daysAgo(30),
+  },
+  {
+    id: 'dev-txn-7', club_id: DEV_CLUB_ID, asset_id: 'asset-cash', transaction_type: 'FEE',
+    transaction_date: daysAgo(60), quantity: '0', unit_price: '0', gross_amount: '350.00',
+    commission: '0', tax: '0', other_fees: '0', net_amount: '350.00', realized_profit_loss: null,
+    executed_by: DEV_USER_ID, notes: 'Aracı kurum yıllık hesap işletim ücreti', created_at: daysAgo(60),
+  },
+  {
+    id: 'dev-txn-8', club_id: DEV_CLUB_ID, asset_id: 'asset-cash', transaction_type: 'TAX',
+    transaction_date: daysAgo(30), quantity: '0', unit_price: '0', gross_amount: '91.80',
+    commission: '0', tax: '0', other_fees: '0', net_amount: '91.80', realized_profit_loss: null,
+    executed_by: DEV_USER_ID, notes: 'Mevduat faizi stopajı', created_at: daysAgo(30),
   },
 ];
 
@@ -241,7 +303,64 @@ export const distributionRules: DistributionRulesRow = {
   updated_at: monthsAgo(14),
 };
 
-export const distributions: DistributionRow[] = [];
+// ---------------------------------------------------------------------
+// One recorded annual distribution — computed from this same fixture
+// ledger via the real distribution engine (never hand-typed), so the demo
+// proves the engine end-to-end: realized gains + dividends + interest,
+// net of fees/taxes, bounded by actual available cash and the club's
+// distribution policy.
+// ---------------------------------------------------------------------
+const sumTxns = (type: TransactionRow['transaction_type'], field: 'net_amount' | 'realized_profit_loss') =>
+  transactions.filter((t) => t.transaction_type === type).reduce((sum, t) => sum.add(t[field] ?? 0), new Decimal(0));
+
+const seedProfitBreakdown = computeDistributableProfit({
+  realizedGainsFromSales: sumTxns('SELL', 'realized_profit_loss'),
+  dividendsReceived: sumTxns('DIVIDEND', 'net_amount'),
+  interestReceived: sumTxns('INTEREST', 'net_amount'),
+  feesAndTaxesPaid: sumTxns('FEE', 'net_amount').add(sumTxns('TAX', 'net_amount')),
+  priorRealizedLossesCarriedForward: 0,
+  cumulativeProfitAlreadyDistributed: 0,
+});
+
+const seedAvailableCash = computeAvailableCash({
+  confirmedContributions: contributions.reduce((sum, c) => sum.add(c.amount), new Decimal(0)),
+  sellNetProceeds: sumTxns('SELL', 'net_amount'),
+  dividendsReceived: sumTxns('DIVIDEND', 'net_amount'),
+  interestReceived: sumTxns('INTEREST', 'net_amount'),
+  buyNetCost: sumTxns('BUY', 'net_amount'),
+  feesAndTaxesPaid: sumTxns('FEE', 'net_amount').add(sumTxns('TAX', 'net_amount')),
+  distributionsAlreadyPaid: 0,
+});
+
+const seedDistributionPlan = planDistribution({
+  distributableProfit: seedProfitBreakdown.cumulativeDistributableProfit,
+  distributionPercentage: distributionRules.distribution_percentage,
+  availableCash: seedAvailableCash,
+  members: memberships.map((m) => ({ membershipId: m.id, units: m.current_units })),
+});
+
+export const distributions: DistributionRow[] = [
+  {
+    id: 'dev-distribution-1',
+    club_id: DEV_CLUB_ID,
+    distribution_date: daysAgo(5),
+    distributable_profit: seedProfitBreakdown.cumulativeDistributableProfit.toFixed(2),
+    distribution_percentage: distributionRules.distribution_percentage,
+    total_distribution: seedDistributionPlan.totalDistribution.toFixed(2),
+    nav_before_distribution: new Decimal(CURRENT_NAV).toFixed(6),
+    status: 'RECORDED',
+    created_at: daysAgo(5),
+  },
+];
+
+export const distributionMembers: DistributionMemberRow[] = seedDistributionPlan.perMember.map((m, i) => ({
+  id: `dev-distribution-member-${i + 1}`,
+  distribution_id: distributions[0].id,
+  member_id: m.membershipId,
+  units_at_distribution: m.unitsAtDistribution.toFixed(6),
+  ownership_percentage: m.ownershipPercentage.toFixed(6),
+  distribution_amount: m.distributionAmount.toFixed(2),
+}));
 
 export const mandate: MandateRow = {
   id: 'dev-mandate-1',

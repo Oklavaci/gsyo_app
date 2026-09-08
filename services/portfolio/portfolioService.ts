@@ -8,8 +8,13 @@ import {
   type PositionSnapshot,
   type MandateValidationResult,
 } from '../../domain/mandate/mandateEngine';
-import { computeDistribution } from '../../domain/distributions/distributionEngine';
-import { getCurrentNav } from '../contributions/contributionsService';
+import {
+  computeAvailableCash,
+  computeDistributableProfit,
+  planDistribution,
+  type DistributionPlan,
+} from '../../domain/distributions/distributableProfit';
+import { getCurrentNav, getTotalConfirmedContributions } from '../contributions/contributionsService';
 import { getActiveMemberUnits } from '../clubs/clubsService';
 import { isDevMode } from '../../utils/devMode';
 import * as dev from '../../dev/fixtures';
@@ -300,6 +305,7 @@ export async function recordTransaction(input: RecordTransactionInput): Promise<
       quantity: input.quantity ?? 0,
       unitPrice: input.unitPrice ?? 0,
       commission: input.commission,
+      tax: input.tax,
       otherFees: input.otherFees,
     });
     newPosition = result.position;
@@ -491,29 +497,123 @@ export async function listDistributions(clubId: string): Promise<DistributionRow
 }
 
 /**
- * Computes an annual profit distribution using the domain distribution
- * engine and records it (and each member's share) permanently. Per spec
- * section 16, this only calculates and records — it never moves real money.
+ * Ledger inputs for distribution planning, summed from the immutable
+ * transaction/contribution/distribution records — never from the derived
+ * `positions`/`valuations` cache tables, and never from a manually edited
+ * balance. `distributionsAlreadyPaid` only counts RECORDED (approved)
+ * distributions — a merely CALCULATED estimate is a draft that hasn't
+ * actually paid anything out yet, so it must not reduce future profit.
  */
-export async function computeAndRecordDistribution(params: {
-  clubId: string;
-  distributableProfit: string | number;
-  actingUserId: string;
-}): Promise<DistributionRow> {
-  const rules = await getDistributionRules(params.clubId);
+async function getDistributionLedgerSummary(clubId: string): Promise<{
+  confirmedContributions: Decimal;
+  realizedGainsFromSales: Decimal;
+  dividendsReceived: Decimal;
+  interestReceived: Decimal;
+  buyNetCost: Decimal;
+  sellNetProceeds: Decimal;
+  feesAndTaxesPaid: Decimal;
+  distributionsAlreadyPaid: Decimal;
+}> {
+  const zero = new Decimal(0);
+  const sumWhere = (rows: TransactionRow[], type: TransactionType, field: 'net_amount' | 'realized_profit_loss') =>
+    rows.filter((t) => t.transaction_type === type).reduce((sum, t) => sum.add(t[field] ?? 0), zero);
+
+  const [transactions, distributions, confirmedContributions] = await Promise.all([
+    isDevMode ? Promise.resolve(dev.transactions as TransactionRow[]) : fetchAllTransactions(clubId),
+    listDistributions(clubId),
+    getTotalConfirmedContributions(clubId),
+  ]);
+
+  return {
+    confirmedContributions,
+    realizedGainsFromSales: sumWhere(transactions, 'SELL', 'realized_profit_loss'),
+    dividendsReceived: sumWhere(transactions, 'DIVIDEND', 'net_amount'),
+    interestReceived: sumWhere(transactions, 'INTEREST', 'net_amount'),
+    buyNetCost: sumWhere(transactions, 'BUY', 'net_amount'),
+    sellNetProceeds: sumWhere(transactions, 'SELL', 'net_amount'),
+    feesAndTaxesPaid: sumWhere(transactions, 'FEE', 'net_amount').add(sumWhere(transactions, 'TAX', 'net_amount')),
+    distributionsAlreadyPaid: distributions
+      .filter((d) => d.status === 'RECORDED')
+      .reduce((sum, d) => sum.add(d.total_distribution), zero),
+  };
+}
+
+async function fetchAllTransactions(clubId: string): Promise<TransactionRow[]> {
+  const { data, error } = await supabase.from('transactions').select('*').eq('club_id', clubId);
+  if (error) throw new PortfolioServiceError(`fetchAllTransactions: ${error.message}`);
+  return data ?? [];
+}
+
+export interface DistributionEstimate extends DistributionPlan {
+  distributableProfit: Decimal;
+  distributionPercentage: Decimal;
+  availableCash: Decimal;
+}
+
+/**
+ * A read-only preview of what an annual distribution would pay out right
+ * now — never persisted. This is what the Portfolio tab shows as
+ * "estimated", kept explicitly separate from computeAndRecordDistribution,
+ * which is the only function that actually writes an approved distribution.
+ */
+export async function estimateDistribution(clubId: string): Promise<DistributionEstimate> {
+  const rules = await getDistributionRules(clubId);
   if (!rules) throw new PortfolioServiceError('No distribution rules configured for this club.');
 
-  const [memberUnits, currentNav] = await Promise.all([getActiveMemberUnits(params.clubId), getCurrentNav(params.clubId)]);
+  const [ledger, memberUnits] = await Promise.all([getDistributionLedgerSummary(clubId), getActiveMemberUnits(clubId)]);
 
-  const result = computeDistribution(params.distributableProfit, rules.distribution_percentage, memberUnits);
+  const profit = computeDistributableProfit({
+    realizedGainsFromSales: ledger.realizedGainsFromSales,
+    dividendsReceived: ledger.dividendsReceived,
+    interestReceived: ledger.interestReceived,
+    feesAndTaxesPaid: ledger.feesAndTaxesPaid,
+    priorRealizedLossesCarriedForward: 0, // already reflected: realizedGainsFromSales is the all-time cumulative sum
+    cumulativeProfitAlreadyDistributed: ledger.distributionsAlreadyPaid,
+  });
+
+  const availableCash = computeAvailableCash({
+    confirmedContributions: ledger.confirmedContributions,
+    sellNetProceeds: ledger.sellNetProceeds,
+    dividendsReceived: ledger.dividendsReceived,
+    interestReceived: ledger.interestReceived,
+    buyNetCost: ledger.buyNetCost,
+    feesAndTaxesPaid: ledger.feesAndTaxesPaid,
+    distributionsAlreadyPaid: ledger.distributionsAlreadyPaid,
+  });
+
+  const plan = planDistribution({
+    distributableProfit: profit.cumulativeDistributableProfit,
+    distributionPercentage: rules.distribution_percentage,
+    availableCash,
+    members: memberUnits,
+  });
+
+  return {
+    ...plan,
+    distributableProfit: profit.cumulativeDistributableProfit,
+    distributionPercentage: new Decimal(rules.distribution_percentage),
+    availableCash,
+  };
+}
+
+/**
+ * Computes and permanently records an approved annual distribution (and
+ * each member's share), bounded by both the club's distribution policy and
+ * its actual available cash. Per spec section 16, this only calculates and
+ * records — it never moves real money. Unlike estimateDistribution, calling
+ * this is the approval act: the resulting row is written with status
+ * RECORDED, not the draft CALCULATED status.
+ */
+export async function computeAndRecordDistribution(params: { clubId: string; actingUserId: string }): Promise<DistributionRow> {
+  const [estimate, currentNav] = await Promise.all([estimateDistribution(params.clubId), getCurrentNav(params.clubId)]);
 
   const distributionInsert = {
     club_id: params.clubId,
-    distributable_profit: new Decimal(params.distributableProfit).toFixed(2),
-    distribution_percentage: rules.distribution_percentage,
-    total_distribution: result.totalDistribution.toFixed(2),
+    distributable_profit: estimate.distributableProfit.toFixed(2),
+    distribution_percentage: estimate.distributionPercentage.toFixed(6),
+    total_distribution: estimate.totalDistribution.toFixed(2),
     nav_before_distribution: currentNav.toFixed(6),
-    status: 'CALCULATED' as const,
+    status: 'RECORDED' as const,
   };
 
   let distributionRow: DistributionRow;
@@ -525,7 +625,7 @@ export async function computeAndRecordDistribution(params: {
     distributionRow = requireData(distribution, distributionError, 'computeAndRecordDistribution (insert)');
 
     const { error: membersInsertError } = await supabase.from('distribution_members').insert(
-      result.perMember.map((m) => ({
+      estimate.perMember.map((m) => ({
         distribution_id: distributionRow.id,
         member_id: m.membershipId,
         units_at_distribution: m.unitsAtDistribution.toFixed(6),
@@ -544,7 +644,7 @@ export async function computeAndRecordDistribution(params: {
     eventType: 'DISTRIBUTION_RECORDED',
     entityType: 'distribution',
     entityId: distributionRow.id,
-    eventData: { totalDistribution: distributionRow.total_distribution },
+    eventData: { totalDistribution: distributionRow.total_distribution, cappedByCash: estimate.cappedByCash },
   });
 
   return distributionRow;

@@ -49,6 +49,16 @@ describe('positionEngine', () => {
       expect(sold.position.averageCost.toString()).toBe('200'); // average cost unchanged by a sell
     });
 
+    it('nets tax out of proceeds and realized P/L, not just commission and other fees', () => {
+      const bought = applyBuy(null, { quantity: 100, unitPrice: 200 }); // cost basis 20,000, avg cost 200
+      const sold = applySell(bought.position, { quantity: 40, unitPrice: 250, commission: 20, tax: 15, otherFees: 5 });
+
+      // gross = 10,000; net = 10,000 - 20 - 15 - 5 = 9,960
+      // cost released = 8,000; realized P/L = 9,960 - 8,000 = 1,960
+      expect(sold.netAmount.toString()).toBe('9960');
+      expect(sold.realizedProfitLoss.toString()).toBe('1960');
+    });
+
     it('zeroes out cost basis and average cost when the full position is sold', () => {
       const bought = applyBuy(null, { quantity: 50, unitPrice: 100 });
       const sold = applySell(bought.position, { quantity: 50, unitPrice: 120 });

@@ -26,6 +26,7 @@ export interface SellInput {
   quantity: DecimalInput;
   unitPrice: DecimalInput;
   commission?: DecimalInput;
+  tax?: DecimalInput;
   otherFees?: DecimalInput;
 }
 
@@ -88,6 +89,7 @@ export function applySell(existing: Position, input: SellInput): ApplySellResult
   const qty = new Decimal(input.quantity);
   const price = new Decimal(input.unitPrice);
   const commission = new Decimal(input.commission ?? 0);
+  const tax = new Decimal(input.tax ?? 0);
   const otherFees = new Decimal(input.otherFees ?? 0);
   const existingQty = new Decimal(existing.quantity);
 
@@ -98,7 +100,7 @@ export function applySell(existing: Position, input: SellInput): ApplySellResult
   }
 
   const grossAmount = toMoney(qty.mul(price));
-  const netAmount = toMoney(grossAmount.sub(commission).sub(otherFees));
+  const netAmount = toMoney(grossAmount.sub(commission).sub(tax).sub(otherFees));
 
   const avgCost = new Decimal(existing.averageCost);
   const costBasisReleased = toMoney(avgCost.mul(qty));

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useActiveClub } from './useActiveClub';
-import { listPositions, getDistributionRules, type PositionWithAsset } from '../services/portfolio/portfolioService';
-import { getCurrentNav, getTotalConfirmedContributions } from '../services/contributions/contributionsService';
+import {
+  listPositions,
+  estimateDistribution,
+  PortfolioServiceError,
+  type PositionWithAsset,
+  type DistributionEstimate,
+} from '../services/portfolio/portfolioService';
 import { computePortfolioWeight } from '../domain/portfolio/positionEngine';
-import { computeClubNetProfitLoss } from '../domain/nav/navEngine';
-import { getActiveMemberUnits } from '../services/clubs/clubsService';
 import { Decimal } from '../domain/decimal';
-import type { AssetClass, DistributionRulesRow } from '../types/database';
+import type { AssetClass } from '../types/database';
 
 export interface AllocationRow {
   assetClass: AssetClass;
@@ -18,9 +21,7 @@ export interface PortfolioSummary {
   positions: PositionWithAsset[];
   totalPortfolioValue: Decimal;
   allocation: AllocationRow[];
-  distributableProfit: Decimal;
-  distributionRules: DistributionRulesRow | null;
-  estimatedTotalDistribution: Decimal;
+  distribution: DistributionEstimate | null;
   myEstimatedDistribution: Decimal;
 }
 
@@ -41,12 +42,15 @@ export function usePortfolioSummary() {
     setIsLoading(true);
     setError(null);
     try {
-      const [positions, distributionRules, totalConfirmedContributions, memberUnits, currentNav] = await Promise.all([
+      const [positions, distribution] = await Promise.all([
         listPositions(activeClub.id),
-        getDistributionRules(activeClub.id),
-        getTotalConfirmedContributions(activeClub.id),
-        getActiveMemberUnits(activeClub.id),
-        getCurrentNav(activeClub.id),
+        // No distribution_rules configured yet (e.g. a club still mid-onboarding)
+        // means there's nothing to estimate — not an error condition. Any
+        // other failure (a real network/DB error) still propagates.
+        estimateDistribution(activeClub.id).catch((e) => {
+          if (e instanceof PortfolioServiceError && e.message.includes('No distribution rules configured')) return null;
+          throw e;
+        }),
       ]);
 
       // Assumption (spec rule 10): with no live market-data feed in MVP, total
@@ -66,29 +70,16 @@ export function usePortfolioSummary() {
         return { assetClass, value, weight: computePortfolioWeight(value, totalPortfolioValue) };
       });
 
-      const totalUnits = memberUnits.reduce((sum, m) => sum.add(m.units), new Decimal(0));
-      const navBasedTotalValue = totalUnits.isZero() ? totalPortfolioValue : totalUnits.mul(currentNav);
-
-      // Assumption (spec rule 10): "distributable profit" is defined as the
-      // club's net profit since inception that has not yet been paid out —
-      // i.e. total value above what members have contributed. Never negative.
-      const netProfitLoss = computeClubNetProfitLoss(navBasedTotalValue, totalConfirmedContributions);
-      const distributableProfit = Decimal.max(netProfitLoss, 0);
-
-      const distributionPercentage = distributionRules ? new Decimal(distributionRules.distribution_percentage) : new Decimal(0);
-      const estimatedTotalDistribution = distributableProfit.mul(distributionPercentage);
-
-      const myUnits = new Decimal(activeMembership.current_units);
-      const myShare = totalUnits.isZero() ? new Decimal(0) : myUnits.div(totalUnits);
-      const myEstimatedDistribution = estimatedTotalDistribution.mul(myShare);
+      // Read my share directly off the plan's own per-member split, rather
+      // than recomputing it separately — one source of truth for the split.
+      const myEstimatedDistribution =
+        distribution?.perMember.find((m) => m.membershipId === activeMembership.id)?.distributionAmount ?? new Decimal(0);
 
       setSummary({
         positions,
         totalPortfolioValue,
         allocation,
-        distributableProfit,
-        distributionRules,
-        estimatedTotalDistribution,
+        distribution,
         myEstimatedDistribution,
       });
     } catch (e) {

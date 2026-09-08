@@ -108,26 +108,36 @@ export default function PortfolioScreen() {
           </Card>
 
           <Card>
-            <Text variant="h2">Annual Profit Distribution</Text>
+            <Text variant="h2">Annual Profit Distribution (Estimate)</Text>
+            <Text variant="caption" tone="tertiary">
+              Realized gains, dividends and interest only — unrealized (mark-to-market) gains are never distributable.
+              Not yet approved or paid; an Admin records the final distribution separately.
+            </Text>
             <View style={styles.distributionRow}>
               <Text variant="body" tone="secondary">
-                Current distributable profit
+                Distributable profit
               </Text>
-              <Text variant="bodyMedium">{formatTRY(summary.distributableProfit)}</Text>
+              <Text variant="bodyMedium">{summary.distribution ? formatTRY(summary.distribution.distributableProfit) : '—'}</Text>
             </View>
             <View style={styles.distributionRow}>
               <Text variant="body" tone="secondary">
                 Distribution policy
               </Text>
               <Text variant="bodyMedium">
-                {summary.distributionRules ? formatPercent(summary.distributionRules.distribution_percentage, { decimals: 0 }) : '—'}
+                {summary.distribution ? formatPercent(summary.distribution.distributionPercentage, { decimals: 0 }) : '—'}
               </Text>
             </View>
             <View style={styles.distributionRow}>
               <Text variant="body" tone="secondary">
-                Estimated payout
+                Available cash
               </Text>
-              <Text variant="bodyMedium">{formatTRY(summary.estimatedTotalDistribution)}</Text>
+              <Text variant="bodyMedium">{summary.distribution ? formatTRY(summary.distribution.availableCash) : '—'}</Text>
+            </View>
+            <View style={styles.distributionRow}>
+              <Text variant="body" tone="secondary">
+                Estimated payout{summary.distribution?.cappedByCash ? ' (capped by cash)' : ''}
+              </Text>
+              <Text variant="bodyMedium">{summary.distribution ? formatTRY(summary.distribution.totalDistribution) : '—'}</Text>
             </View>
             <View style={[styles.distributionRow, styles.distributionHighlight]}>
               <Text variant="bodyMedium">Your estimated payout</Text>
