@@ -7,7 +7,7 @@ import { Button } from '../../components/ui/Button';
 import { colors, radii, spacing } from '../../components/ui/theme';
 import { useAuth } from '../../hooks/useAuth';
 import { useActiveClub } from '../../hooks/useActiveClub';
-import { findOrCreateAsset, previewMandateValidation, recordTransaction, MandateViolationError } from '../../services/portfolio/portfolioService';
+import { findOrCreateAsset, recordTransaction } from '../../services/portfolio/portfolioService';
 import type { AssetClass, TransactionType } from '../../types/database';
 
 const TRANSACTION_TYPES: TransactionType[] = ['BUY', 'SELL', 'DIVIDEND', 'INTEREST', 'FEE', 'TAX'];
@@ -55,22 +55,6 @@ export default function NewTransaction() {
     try {
       const asset = await findOrCreateAsset({ symbol, name: name || symbol, assetClass });
 
-      if (isBuyOrSell) {
-        const amount = Number(quantity || 0) * Number(unitPrice || 0);
-        const validation = await previewMandateValidation({
-          clubId: activeClub!.id,
-          assetId: asset.id,
-          assetClass,
-          transactionType: transactionType as 'BUY' | 'SELL',
-          amount,
-        });
-        if (!validation.allowed) {
-          setError(`Transaction rejected: ${validation.violations.map((v) => v.message).join(' ')}`);
-          setSubmitting(false);
-          return;
-        }
-      }
-
       await recordTransaction({
         clubId: activeClub!.id,
         assetId: asset.id,
@@ -88,11 +72,7 @@ export default function NewTransaction() {
 
       router.back();
     } catch (e) {
-      if (e instanceof MandateViolationError) {
-        setError(`Transaction rejected: ${e.result.violations.map((v) => v.message).join(' ')}`);
-      } else {
-        setError(e instanceof Error ? e.message : 'Failed to record transaction');
-      }
+      setError(e instanceof Error ? e.message : 'Failed to record transaction');
     } finally {
       setSubmitting(false);
     }

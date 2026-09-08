@@ -3,12 +3,6 @@ import { logAuditEvent } from '../supabase/audit';
 import { Decimal } from '../../domain/decimal';
 import { applyBuy, applySell, computeUnrealizedPL, type Position } from '../../domain/portfolio/positionEngine';
 import {
-  validateTransactionAgainstMandate,
-  type Mandate,
-  type PositionSnapshot,
-  type MandateValidationResult,
-} from '../../domain/mandate/mandateEngine';
-import {
   computeAvailableCash,
   computeDistributableProfit,
   planDistribution,
@@ -38,11 +32,6 @@ import type {
 } from '../../types/database';
 
 export class PortfolioServiceError extends Error {}
-export class MandateViolationError extends PortfolioServiceError {
-  constructor(public readonly result: MandateValidationResult) {
-    super(result.violations.map((v) => v.message).join(' '));
-  }
-}
 
 function requireData<T>(data: T | null, error: { message: string } | null, context: string): T {
   if (error) throw new PortfolioServiceError(`${context}: ${error.message}`);
@@ -189,22 +178,6 @@ export async function getActiveMandate(clubId: string): Promise<ActiveMandate | 
   return { mandate, limits: limits ?? [] };
 }
 
-function toMandateDomain(activeMandate: ActiveMandate): Mandate {
-  return {
-    id: activeMandate.mandate.id,
-    version: activeMandate.mandate.version,
-    limits: activeMandate.limits.map((l) => ({
-      assetClass: l.asset_class,
-      minimumPercentage: l.minimum_percentage,
-      maximumPercentage: l.maximum_percentage,
-    })),
-    singleAssetMaxPercentage: activeMandate.mandate.single_asset_max_percentage,
-    leverageAllowed: false,
-    shortSellingAllowed: false,
-    borrowingAllowed: false,
-  };
-}
-
 export interface RecordTransactionInput {
   clubId: string;
   assetId: string;
@@ -222,10 +195,10 @@ export interface RecordTransactionInput {
 }
 
 /**
- * Records a BUY or SELL, enforcing the active mandate in the domain/backend
- * layer (spec section 19) before anything is persisted — a violation throws
- * MandateViolationError and no rows are written. Also keeps the `positions`
- * cache table consistent with the transaction ledger.
+ * Records a transaction and keeps the `positions` cache table consistent
+ * with the transaction ledger. The club's mandate is informational only
+ * (shown on the Governance tab as a reminder) and is never enforced here —
+ * a Manager can record any transaction regardless of mandate limits.
  */
 async function getAssetById(assetId: string): Promise<AssetRow> {
   if (isDevMode) {
@@ -235,15 +208,6 @@ async function getAssetById(assetId: string): Promise<AssetRow> {
   }
   const { data, error } = await supabase.from('assets').select('*').eq('id', assetId).single();
   return requireData(data, error, 'recordTransaction (asset lookup)') as AssetRow;
-}
-
-async function getClubPositionSnapshots(clubId: string): Promise<PositionSnapshot[]> {
-  if (isDevMode) {
-    return dev.positions.map((p) => ({ assetId: p.asset_id, assetClass: dev.assets.find((a) => a.id === p.asset_id)!.asset_class, marketValue: p.market_value }));
-  }
-  const { data, error } = await supabase.from('positions').select('asset_id, market_value, assets(asset_class)').eq('club_id', clubId);
-  if (error) throw new PortfolioServiceError(`recordTransaction (positions): ${error.message}`);
-  return (data ?? []).map((p: any) => ({ assetId: p.asset_id, assetClass: p.assets.asset_class, marketValue: p.market_value }));
 }
 
 async function getPositionRow(clubId: string, assetId: string): Promise<PositionRow | null> {
@@ -256,27 +220,6 @@ export async function recordTransaction(input: RecordTransactionInput): Promise<
   const assetRow = await getAssetById(input.assetId);
 
   const isBuyOrSell = input.transactionType === 'BUY' || input.transactionType === 'SELL';
-
-  if (isBuyOrSell) {
-    const activeMandate = await getActiveMandate(input.clubId);
-    if (!activeMandate) {
-      throw new PortfolioServiceError('Cannot record a BUY/SELL: this club has no ACTIVE investment mandate.');
-    }
-
-    const snapshots = await getClubPositionSnapshots(input.clubId);
-
-    const grossAmount = new Decimal(input.quantity ?? 0).mul(input.unitPrice ?? 0);
-    const validation = validateTransactionAgainstMandate(toMandateDomain(activeMandate), snapshots, {
-      assetId: input.assetId,
-      assetClass: assetRow.asset_class,
-      type: input.transactionType as 'BUY' | 'SELL',
-      amount: grossAmount,
-    });
-
-    if (!validation.allowed) {
-      throw new MandateViolationError(validation);
-    }
-  }
 
   const existingPositionRow = await getPositionRow(input.clubId, input.assetId);
 
@@ -398,15 +341,10 @@ export async function recordTransaction(input: RecordTransactionInput): Promise<
   return transaction;
 }
 
-/**
- * Validates a hypothetical BUY/SELL against the active mandate without
- * persisting anything — used by the transaction form to show a live
- * "would be rejected" warning before the manager submits.
- */
 export interface CreateMandateInput {
   clubId: string;
   version: number;
-  limits: { assetClass: PositionSnapshot['assetClass']; minimumPercentage: number; maximumPercentage: number }[];
+  limits: { assetClass: AssetRow['asset_class']; minimumPercentage: number; maximumPercentage: number }[];
   singleAssetMaxPercentage: number;
   createdByUserId: string;
 }
@@ -466,28 +404,6 @@ export async function activateMandate(clubId: string, mandateId: string, effecti
   if (error) throw new PortfolioServiceError(`activateMandate: ${error.message}`);
 
   await logAuditEvent({ clubId, userId: actingUserId, eventType: 'MANDATE_ACTIVATED', entityType: 'mandate', entityId: mandateId });
-}
-
-export async function previewMandateValidation(params: {
-  clubId: string;
-  assetId: string;
-  assetClass: PositionSnapshot['assetClass'];
-  transactionType: 'BUY' | 'SELL';
-  amount: string | number;
-}): Promise<MandateValidationResult> {
-  const activeMandate = await getActiveMandate(params.clubId);
-  if (!activeMandate) {
-    throw new PortfolioServiceError('This club has no ACTIVE investment mandate.');
-  }
-
-  const snapshots = await getClubPositionSnapshots(params.clubId);
-
-  return validateTransactionAgainstMandate(toMandateDomain(activeMandate), snapshots, {
-    assetId: params.assetId,
-    assetClass: params.assetClass,
-    type: params.transactionType,
-    amount: params.amount,
-  });
 }
 
 export async function getDistributionRules(clubId: string): Promise<DistributionRulesRow | null> {
