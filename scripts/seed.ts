@@ -211,11 +211,15 @@ async function main() {
       .single()
   );
 
+  // A trigger blocks writing mandate_limits for an already-ACTIVE mandate
+  // (limits must be set before activation, exactly like the app's own
+  // createMandateVersion -> activateMandate two-step flow) — so this
+  // creates the mandate as DRAFT, adds its limits, then activates it.
   const mandate = await mustInsert<{ id: string }>(
     'create mandate',
     supabase
       .from('mandates')
-      .insert({ club_id: club.id, version: 1, status: 'ACTIVE', effective_date: monthsAgo(11), single_asset_max_percentage: '0.100000', leverage_allowed: false, short_selling_allowed: false, borrowing_allowed: false, created_by: userIds[0] })
+      .insert({ club_id: club.id, version: 1, status: 'DRAFT', single_asset_max_percentage: '0.100000', leverage_allowed: false, short_selling_allowed: false, borrowing_allowed: false, created_by: userIds[0] })
       .select('id')
       .single()
   );
@@ -232,7 +236,11 @@ async function main() {
       ])
       .select('id')
   );
-  console.log('  created mandate + limits');
+  await mustInsert(
+    'activate mandate',
+    supabase.from('mandates').update({ status: 'ACTIVE', effective_date: monthsAgo(11) }).eq('id', mandate.id).select('id').single()
+  );
+  console.log('  created mandate + limits, activated');
 
   // 5. Twelve months of contributions per member, priced at the NAV in
   //    effect that month via the real domain engine — never hand-picked.
