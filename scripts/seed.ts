@@ -22,13 +22,24 @@
  * treat as disposable/dev/staging — never point SUPABASE_URL at a project
  * with real members in it.
  *
- * Usage (run this yourself, in your own terminal — never paste your
- * service role key to anyone, including into a chat with an AI assistant):
+ * Usage — run this yourself, in your own terminal. Never paste your
+ * service role key into a chat with anyone, including an AI assistant.
  *
- *   SUPABASE_URL=https://<ref>.supabase.co \
- *   SUPABASE_SERVICE_ROLE_KEY=<service role key, from Project Settings > API> \
- *   SEED_CONFIRM=I_UNDERSTAND \
+ * Option A: a `.env.seed` file (recommended — copy `.env.seed.example` to
+ * `.env.seed`, fill in your values, then just run):
+ *
  *   npm run db:seed
+ *
+ * Option B: environment variables set directly in your shell for one run
+ * (PowerShell):
+ *
+ *   $env:SUPABASE_URL = "https://<ref>.supabase.co"
+ *   $env:SUPABASE_SERVICE_ROLE_KEY = "<service role key, from Project Settings > API>"
+ *   $env:SEED_CONFIRM = "I_UNDERSTAND"
+ *   npm run db:seed
+ *
+ * `.env.seed` is gitignored — it will never be committed. Real environment
+ * variables (Option B) always take precedence over it if both are set.
  *
  * The service role key bypasses Row Level Security — that's required here
  * (this script isn't "logged in" as any club member) but is exactly why
@@ -42,11 +53,32 @@
  * always safe to just fix the issue and run the script again — it will
  * never collide with or corrupt a previous run.
  */
+import * as fs from 'fs';
+import * as path from 'path';
 import { createClient } from '@supabase/supabase-js';
 import { Decimal } from '../domain/decimal';
 import { computeUnitsIssued } from '../domain/nav/navEngine';
 import { computePortfolioValuation } from '../domain/portfolio/valuationEngine';
 import { computeAvailableCash, computeDistributableProfit, planDistribution } from '../domain/distributions/distributableProfit';
+
+/** Loads KEY=VALUE lines from .env.seed into process.env, without overriding anything already set in the real environment. */
+function loadEnvSeedFile(): void {
+  const envPath = path.join(__dirname, '..', '.env.seed');
+  if (!fs.existsSync(envPath)) return;
+  for (const rawLine of fs.readFileSync(envPath, 'utf8').split('\n')) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eq = line.indexOf('=');
+    if (eq === -1) continue;
+    const key = line.slice(0, eq).trim();
+    let value = line.slice(eq + 1).trim();
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+      value = value.slice(1, -1);
+    }
+    if (process.env[key] === undefined) process.env[key] = value;
+  }
+}
+loadEnvSeedFile();
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
