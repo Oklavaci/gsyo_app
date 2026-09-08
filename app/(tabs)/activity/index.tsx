@@ -41,17 +41,16 @@ export default function ActivityScreen() {
     <Screen onRefresh={refresh} refreshing={isLoading}>
       <ClubHeader title="Activity" />
 
-      {isManager ? (
-        <Card>
-          <Text
-            variant="bodyMedium"
-            tone="accent"
-            onPress={() => router.push('/transaction/new')}
-          >
+      <Card style={styles.actionsRow}>
+        <Text variant="bodyMedium" tone="accent" onPress={() => router.push('/contribution/new')}>
+          + Record a contribution
+        </Text>
+        {isManager ? (
+          <Text variant="bodyMedium" tone="accent" onPress={() => router.push('/transaction/new')}>
             + Record a transaction
           </Text>
-        </Card>
-      ) : null}
+        ) : null}
+      </Card>
 
       {error ? (
         <Card>
@@ -76,7 +75,9 @@ export default function ActivityScreen() {
               onPress={
                 item.kind === 'BUY' || item.kind === 'SELL' || item.kind === 'DIVIDEND' || item.kind === 'INTEREST' || item.kind === 'FEE' || item.kind === 'TAX'
                   ? () => router.push(`/transaction/${item.id}`)
-                  : undefined
+                  : item.kind === 'CONTRIBUTION'
+                    ? () => router.push(`/contribution/${item.id}`)
+                    : undefined
               }
             />
           ))}
@@ -88,4 +89,5 @@ export default function ActivityScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xxl },
+  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
 });

@@ -15,6 +15,7 @@ export default function RootLayout() {
             <Stack.Screen name="(auth)" />
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="club-create" options={{ presentation: 'modal', headerShown: false }} />
+            <Stack.Screen name="contribution" options={{ presentation: 'modal', headerShown: false }} />
             <Stack.Screen name="transaction" options={{ presentation: 'modal', headerShown: false }} />
             <Stack.Screen name="valuation" options={{ presentation: 'modal', headerShown: false }} />
             <Stack.Screen name="meeting" options={{ presentation: 'modal', headerShown: false }} />

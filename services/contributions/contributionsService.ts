@@ -97,6 +97,17 @@ export async function listContributions(clubId: string): Promise<ContributionRow
   return requireData(data, error, 'listContributions');
 }
 
+export async function getContribution(contributionId: string): Promise<ContributionRow> {
+  if (isDevMode) {
+    const contribution = dev.contributions.find((c) => c.id === contributionId);
+    if (!contribution) throw new ContributionsServiceError('getContribution: not found');
+    return contribution;
+  }
+
+  const { data, error } = await supabase.from('contributions').select('*').eq('id', contributionId).single();
+  return requireData(data, error, 'getContribution');
+}
+
 export async function getContributionRules(clubId: string): Promise<ContributionRulesRow | null> {
   if (isDevMode) return dev.contributionRules;
 
