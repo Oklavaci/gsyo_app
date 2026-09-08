@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { View, StyleSheet, ActivityIndicator } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
 import { Screen } from '../../../components/ui/Screen';
 import { Card } from '../../../components/ui/Card';
 import { Text } from '../../../components/ui/Text';
@@ -7,7 +8,7 @@ import { ClubHeader } from '../../../components/cards/ClubHeader';
 import { EmptyClubState } from '../../../components/cards/EmptyClubState';
 import { useActiveClub } from '../../../hooks/useActiveClub';
 import { usePortfolioSummary } from '../../../hooks/usePortfolioSummary';
-import { formatTRY, formatPercent } from '../../../utils/format';
+import { formatTRY, formatPercent, formatDate } from '../../../utils/format';
 import { colors, spacing } from '../../../components/ui/theme';
 
 const ASSET_CLASS_LABEL: Record<string, string> = {
@@ -22,6 +23,11 @@ const ASSET_CLASS_LABEL: Record<string, string> = {
 export default function PortfolioScreen() {
   const { activeClub, isLoading: clubLoading, isManager } = useActiveClub();
   const { summary, isLoading, error, refresh } = usePortfolioSummary();
+
+  // A recorded valuation changes positions/NAV/distribution estimate —
+  // refetch whenever this tab regains focus (e.g. returning from Record
+  // Valuation), not just on pull-to-refresh.
+  useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
 
   if (clubLoading) {
     return (
@@ -56,6 +62,21 @@ export default function PortfolioScreen() {
         </View>
       ) : summary ? (
         <>
+          <Card>
+            <View style={styles.valuationHeaderRow}>
+              <Text variant="caption" tone="tertiary">
+                {summary.valuationDate
+                  ? `Positions priced as of ${formatDate(summary.valuationDate)}`
+                  : 'No valuation recorded yet — prices default to cost'}
+              </Text>
+              {isManager ? (
+                <Text variant="caption" tone="accent" onPress={() => router.push('/valuation/new')}>
+                  Record valuation
+                </Text>
+              ) : null}
+            </View>
+          </Card>
+
           <Card>
             <Text variant="h2">Asset Allocation</Text>
             {summary.allocation.length === 0 ? (
@@ -160,6 +181,7 @@ export default function PortfolioScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xxl },
+  valuationHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   allocationRow: { gap: spacing.xs },
   allocationBarTrack: { height: 6, borderRadius: 3, backgroundColor: colors.surfaceMuted, overflow: 'hidden' },
   allocationBarFill: { height: 6, borderRadius: 3, backgroundColor: colors.accent },

@@ -8,6 +8,7 @@ import {
   type DistributionEstimate,
 } from '../services/portfolio/portfolioService';
 import { computePortfolioWeight } from '../domain/portfolio/positionEngine';
+import { getLatestValuation } from '../services/contributions/contributionsService';
 import { Decimal } from '../domain/decimal';
 import type { AssetClass } from '../types/database';
 
@@ -23,6 +24,7 @@ export interface PortfolioSummary {
   allocation: AllocationRow[];
   distribution: DistributionEstimate | null;
   myEstimatedDistribution: Decimal;
+  valuationDate: string | null;
 }
 
 const ASSET_CLASS_ORDER: AssetClass[] = ['STOCK', 'FUND', 'GOLD', 'BOND', 'CASH', 'DEPOSIT'];
@@ -42,7 +44,7 @@ export function usePortfolioSummary() {
     setIsLoading(true);
     setError(null);
     try {
-      const [positions, distribution] = await Promise.all([
+      const [positions, distribution, latestValuation] = await Promise.all([
         listPositions(activeClub.id),
         // No distribution_rules configured yet (e.g. a club still mid-onboarding)
         // means there's nothing to estimate — not an error condition. Any
@@ -51,6 +53,7 @@ export function usePortfolioSummary() {
           if (e instanceof PortfolioServiceError && e.message.includes('No distribution rules configured')) return null;
           throw e;
         }),
+        getLatestValuation(activeClub.id),
       ]);
 
       // Assumption (spec rule 10): with no live market-data feed in MVP, total
@@ -81,6 +84,7 @@ export function usePortfolioSummary() {
         allocation,
         distribution,
         myEstimatedDistribution,
+        valuationDate: latestValuation?.valuationDate ?? null,
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load portfolio');

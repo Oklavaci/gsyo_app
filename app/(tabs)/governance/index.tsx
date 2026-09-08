@@ -1,6 +1,6 @@
-import React from 'react';
-import { View, StyleSheet, ActivityIndicator } from 'react-native';
-import { router } from 'expo-router';
+import React, { useCallback } from 'react';
+import { View, StyleSheet, ActivityIndicator, Pressable } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
 import { Screen } from '../../../components/ui/Screen';
 import { Card } from '../../../components/ui/Card';
 import { Text } from '../../../components/ui/Text';
@@ -32,6 +32,11 @@ const GOVERNANCE_RULE_REFERENCE: { label: string; fraction: number }[] = [
 export default function GovernanceScreen() {
   const { activeClub, isLoading: clubLoading, isAdmin } = useActiveClub();
   const { summary, isLoading, error, refresh } = useGovernanceSummary();
+
+  // A newly created meeting/decision, or a vote just cast, changes this
+  // screen's data — refetch whenever it regains focus, not just on
+  // pull-to-refresh.
+  useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
 
   if (clubLoading) {
     return (
@@ -105,22 +110,90 @@ export default function GovernanceScreen() {
                 </Text>
               ) : null}
             </View>
-            <View style={styles.row}>
-              <Text variant="body" tone="secondary">
-                Next meeting
-              </Text>
-              <Text variant="bodyMedium">
-                {summary.nextMeeting ? new Date(summary.nextMeeting.meeting_date).toLocaleDateString() : 'None scheduled'}
-              </Text>
-            </View>
-            {summary.previousMeetings.slice(0, 3).map((m) => (
-              <View key={m.id} style={styles.row}>
+            {summary.upcomingMeetings.length === 0 ? (
+              <View style={styles.row}>
                 <Text variant="body" tone="secondary">
-                  {new Date(m.meeting_date).toLocaleDateString()}
+                  Upcoming
                 </Text>
-                <Text variant="bodyMedium">{m.title}</Text>
+                <Text variant="bodyMedium">None scheduled</Text>
               </View>
-            ))}
+            ) : (
+              summary.upcomingMeetings.map((m) => (
+                <View key={m.id} style={{ gap: 2 }}>
+                  <View style={styles.row}>
+                    <Text variant="body" tone="secondary">
+                      {new Date(m.meeting_date).toLocaleDateString()}
+                    </Text>
+                    <Text variant="bodyMedium">{m.title}</Text>
+                  </View>
+                  {m.notes ? (
+                    <Text variant="caption" tone="tertiary">
+                      Agenda: {m.notes}
+                    </Text>
+                  ) : null}
+                </View>
+              ))
+            )}
+            {summary.previousMeetings.length > 0 ? (
+              <View style={styles.historyBlock}>
+                <Text variant="label" tone="tertiary">
+                  PAST MEETINGS
+                </Text>
+                {summary.previousMeetings.slice(0, 3).map((m) => (
+                  <View key={m.id} style={styles.row}>
+                    <Text variant="body" tone="secondary">
+                      {new Date(m.meeting_date).toLocaleDateString()}
+                    </Text>
+                    <Text variant="bodyMedium">{m.title}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+          </Card>
+
+          <Card>
+            <View style={styles.sectionHeaderRow}>
+              <Text variant="h2">Decisions</Text>
+              {isAdmin ? (
+                <Text variant="caption" tone="accent" onPress={() => router.push('/decision/new')}>
+                  + New decision
+                </Text>
+              ) : null}
+            </View>
+            {summary.openDecisions.length === 0 && summary.decisionHistory.length === 0 ? (
+              <Text variant="body" tone="secondary">
+                No decisions proposed yet.
+              </Text>
+            ) : (
+              <>
+                {summary.openDecisions.map((d) => (
+                  <Pressable key={d.id} style={styles.decisionRow} onPress={() => router.push(`/decision/${d.id}`)}>
+                    <View style={{ flex: 1 }}>
+                      <Text variant="bodyMedium">{d.title}</Text>
+                      <Text variant="caption" tone="tertiary">
+                        {d.decision_type.replace(/_/g, ' ')} · needs {formatPercent(d.required_approval_percentage, { decimals: 0 })}
+                      </Text>
+                    </View>
+                    <Text variant="caption" tone="accent">
+                      OPEN
+                    </Text>
+                  </Pressable>
+                ))}
+                {summary.decisionHistory.slice(0, 5).map((d) => (
+                  <Pressable key={d.id} style={styles.decisionRow} onPress={() => router.push(`/decision/${d.id}`)}>
+                    <View style={{ flex: 1 }}>
+                      <Text variant="bodyMedium">{d.title}</Text>
+                      <Text variant="caption" tone="tertiary">
+                        {d.decision_type.replace(/_/g, ' ')}
+                      </Text>
+                    </View>
+                    <Text variant="caption" tone={d.status === 'APPROVED' ? 'positive' : 'negative'}>
+                      {d.status}
+                    </Text>
+                  </Pressable>
+                ))}
+              </>
+            )}
           </Card>
 
           <Card>
@@ -182,4 +255,12 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between' },
   sectionHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   historyBlock: { gap: 2, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider, paddingTop: spacing.sm },
+  decisionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.divider,
+    paddingTop: spacing.sm,
+  },
 });

@@ -48,7 +48,7 @@ export default function SignUp() {
       <View style={styles.header}>
         <Text variant="display">Create account</Text>
         <Text variant="body" tone="secondary">
-          You'll join or create a club after signing up.
+          You&apos;ll join or create a club after signing up.
         </Text>
       </View>
 

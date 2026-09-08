@@ -36,6 +36,8 @@ export async function scheduleMeeting(params: {
   clubId: string;
   title: string;
   meetingDate: string;
+  /** The meeting's agenda — stored in the meetings.notes column. */
+  agenda?: string;
   createdByUserId: string;
 }): Promise<MeetingRow> {
   if (isDevMode) {
@@ -45,7 +47,7 @@ export async function scheduleMeeting(params: {
       title: params.title,
       meeting_date: params.meetingDate,
       status: 'SCHEDULED',
-      notes: null,
+      notes: params.agenda ?? null,
       created_by: params.createdByUserId,
       created_at: new Date().toISOString(),
     };
@@ -56,7 +58,7 @@ export async function scheduleMeeting(params: {
 
   const { data, error } = await supabase
     .from('meetings')
-    .insert({ club_id: params.clubId, title: params.title, meeting_date: params.meetingDate, created_by: params.createdByUserId })
+    .insert({ club_id: params.clubId, title: params.title, meeting_date: params.meetingDate, notes: params.agenda ?? null, created_by: params.createdByUserId })
     .select('*')
     .single();
   const meeting = requireData(data, error, 'scheduleMeeting');

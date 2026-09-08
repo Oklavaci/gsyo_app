@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { View, StyleSheet, ActivityIndicator } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { Screen } from '../../../components/ui/Screen';
 import { Card } from '../../../components/ui/Card';
 import { Text } from '../../../components/ui/Text';
@@ -8,12 +9,17 @@ import { EmptyClubState } from '../../../components/cards/EmptyClubState';
 import { StatTile } from '../../../components/cards/StatTile';
 import { useActiveClub } from '../../../hooks/useActiveClub';
 import { useHomeSummary } from '../../../hooks/useHomeSummary';
-import { formatTRY, formatPercent, formatSignedTRY, formatMonthsAsDuration } from '../../../utils/format';
+import { formatTRY, formatPercent, formatSignedTRY, formatMonthsAsDuration, formatDate } from '../../../utils/format';
 import { spacing } from '../../../components/ui/theme';
 
 export default function HomeScreen() {
   const { activeClub, isLoading: clubLoading } = useActiveClub();
   const { summary, isLoading, error, refresh } = useHomeSummary();
+
+  // A recorded valuation changes NAV/ownership value — refetch whenever
+  // this tab regains focus (e.g. returning from Record Valuation), not
+  // just on pull-to-refresh.
+  useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
 
   if (clubLoading) {
     return (
@@ -53,6 +59,11 @@ export default function HomeScreen() {
               TOTAL PORTFOLIO
             </Text>
             <Text variant="display">{formatTRY(summary.totalPortfolioValue)}</Text>
+            <Text variant="caption" tone="tertiary">
+              {summary.valuationDate
+                ? `As of ${formatDate(summary.valuationDate)} valuation`
+                : 'No valuation recorded yet — NAV defaults to 100'}
+            </Text>
           </Card>
 
           <Card style={styles.statsRow}>

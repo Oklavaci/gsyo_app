@@ -27,6 +27,8 @@
     "@types/jest": "^30.0.0",
     "@types/react": "~19.2.2",
     "babel-preset-expo": "^57.0.10",
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~57.0.2",
     "jest": "^30.5.1",
     "jest-expo": "^57.0.5",
     "ts-node": "^10.9.2",
@@ -38,7 +40,9 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "test": "jest",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "lint": "expo lint",
+    "db:seed": "ts-node --project scripts/tsconfig.json scripts/seed.ts"
   },
   "jest": {
     "preset": "jest-expo",

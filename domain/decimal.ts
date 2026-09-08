@@ -1,3 +1,4 @@
+// eslint-disable-next-line import/no-named-as-default -- re-exported deliberately under the same name; every domain/service file imports it as `{ Decimal }`.
 import Decimal from 'decimal.js';
 
 /**

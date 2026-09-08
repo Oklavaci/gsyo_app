@@ -41,7 +41,7 @@ export default function NewTransaction() {
         <View style={styles.content}>
           <Text variant="h1">Manager only</Text>
           <Text variant="body" tone="secondary">
-            Only the club's Portfolio Manager can record investment transactions.
+            Only the club&apos;s Portfolio Manager can record investment transactions.
           </Text>
           <Button label="Close" variant="secondary" onPress={() => router.back()} />
         </View>

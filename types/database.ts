@@ -93,6 +93,7 @@ export interface ValuationRow {
   total_units: string;
   nav: string;
   cash_value: string;
+  note: string | null;
   created_at: string;
   created_by: string;
 }

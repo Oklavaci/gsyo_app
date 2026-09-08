@@ -1,6 +1,6 @@
-import { Decimal } from '../../domain/decimal';
 import { computeNav } from '../../domain/nav/navEngine';
 import { computeOwnershipTable } from '../../domain/portfolio/ownership';
+import { applyBuy, applySell } from '../../domain/portfolio/positionEngine';
 import {
   computeAvailableCash,
   computeDistributableProfit,
@@ -10,6 +10,34 @@ import {
 } from '../../domain/distributions/distributableProfit';
 
 describe('distributableProfit', () => {
+  describe('commission/tax already embedded in a SELL must not be subtracted a second time', () => {
+    it('a SELL\'s commission and tax reduce realized P/L exactly once — feesAndTaxesPaid covers only standalone FEE/TAX transactions', () => {
+      const bought = applyBuy(null, { quantity: 100, unitPrice: 200 }); // cost basis 20,000
+      // Sell nets commission (30) and tax (10) directly into realizedProfitLoss already.
+      const sold = applySell(bought.position, { quantity: 100, unitPrice: 250, commission: 30, tax: 10 });
+      // gross 25,000; net = 25,000 - 30 - 10 = 24,960; realized P/L = 24,960 - 20,000 = 4,960.
+      expect(sold.realizedProfitLoss.toString()).toBe('4960');
+
+      // A club-level ledger also has one standalone FEE transaction (e.g. an
+      // annual account fee) that is genuinely separate from the sale.
+      const standaloneFee = 200;
+
+      const result = computeDistributableProfit({
+        realizedGainsFromSales: sold.realizedProfitLoss, // already net of the sale's own commission/tax
+        dividendsReceived: 0,
+        interestReceived: 0,
+        feesAndTaxesPaid: standaloneFee, // must NOT also include the sale's 30 commission + 10 tax again
+        priorRealizedLossesCarriedForward: 0,
+        cumulativeProfitAlreadyDistributed: 0,
+      });
+
+      // Correct: 4,960 - 200 = 4,760. If the sale's commission/tax (40) were
+      // wrongly subtracted a second time here, this would incorrectly be 4,720.
+      expect(result.netRealizedProfit.toString()).toBe('4760');
+      expect(result.cumulativeDistributableProfit.toString()).toBe('4760');
+    });
+  });
+
   describe('computeAvailableCash', () => {
     it('is cash in (contributions + sale proceeds + dividends/interest) minus cash out (purchases + fees/taxes + prior distributions)', () => {
       const cash = computeAvailableCash({

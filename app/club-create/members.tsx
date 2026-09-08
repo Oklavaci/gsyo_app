@@ -57,7 +57,7 @@ export default function MembersStep() {
         </View>
       ) : (
         <Text variant="caption" tone="tertiary">
-          You'll be added automatically as an Admin. Add at least the other people in your club.
+          You&apos;ll be added automatically as an Admin. Add at least the other people in your club.
         </Text>
       )}
     </WizardStep>

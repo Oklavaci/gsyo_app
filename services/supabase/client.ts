@@ -15,7 +15,6 @@ if (!isSupabaseConfigured) {
   // loudly (network error), which is still surfaced to the user via each
   // screen's existing error handling (spec rule 12), just without taking
   // the whole app down at import time.
-  // eslint-disable-next-line no-console
   console.warn(
     'Supabase is not configured. Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY (see .env.example).'
   );

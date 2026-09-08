@@ -47,7 +47,11 @@ function daysAgo(days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-let idCounter = 0;
+// Starts well above any hardcoded seed id below (which all use <prefix>-1,
+// <prefix>-2, ...) so a runtime-created row (genId('dev-decision'), etc.)
+// can never collide with a seeded one of the same prefix — a collision
+// would make .find(id) silently resolve to the wrong row.
+let idCounter = 1000;
 function nextId(prefix: string): string {
   idCounter += 1;
   return `${prefix}-${idCounter}`;
@@ -173,6 +177,7 @@ export const valuations: ValuationRow[] = [
     total_units: TOTAL_UNITS.toFixed(6),
     nav: CURRENT_NAV.toFixed(6),
     cash_value: '47902.00',
+    note: 'Seed valuation',
     created_at: daysAgo(1),
     created_by: DEV_USER_ID,
   },

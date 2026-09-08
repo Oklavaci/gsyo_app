@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useActiveClub } from './useActiveClub';
 import { getActiveMandate, type ActiveMandate } from '../services/portfolio/portfolioService';
-import { listMeetings, listProtocols, listProtocolApprovals } from '../services/governance/governanceService';
-import type { MeetingRow, ProtocolApprovalRow, ProtocolRow } from '../types/database';
+import { listMeetings, listProtocols, listProtocolApprovals, listDecisions } from '../services/governance/governanceService';
+import type { DecisionRow, MeetingRow, ProtocolApprovalRow, ProtocolRow } from '../types/database';
 
 export interface GovernanceSummary {
   activeMandate: ActiveMandate | null;
   nextMeeting: MeetingRow | null;
+  upcomingMeetings: MeetingRow[];
   previousMeetings: MeetingRow[];
   activeProtocol: ProtocolRow | null;
   activeProtocolApprovals: ProtocolApprovalRow[];
   protocolHistory: ProtocolRow[];
+  openDecisions: DecisionRow[];
+  decisionHistory: DecisionRow[];
 }
 
 export function useGovernanceSummary() {
@@ -28,10 +31,11 @@ export function useGovernanceSummary() {
     setIsLoading(true);
     setError(null);
     try {
-      const [activeMandate, meetings, protocols] = await Promise.all([
+      const [activeMandate, meetings, protocols, decisions] = await Promise.all([
         getActiveMandate(activeClub.id),
         listMeetings(activeClub.id),
         listProtocols(activeClub.id),
+        listDecisions(activeClub.id),
       ]);
 
       const now = Date.now();
@@ -48,10 +52,13 @@ export function useGovernanceSummary() {
       setSummary({
         activeMandate,
         nextMeeting: upcoming[0] ?? null,
+        upcomingMeetings: upcoming,
         previousMeetings: past,
         activeProtocol,
         activeProtocolApprovals,
         protocolHistory: protocols.filter((p) => p.id !== activeProtocol?.id),
+        openDecisions: decisions.filter((d) => d.status === 'OPEN'),
+        decisionHistory: decisions.filter((d) => d.status !== 'OPEN'),
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load governance data');

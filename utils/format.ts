@@ -32,6 +32,11 @@ export function formatSignedTRY(value: DecimalInput): string {
   return `${sign}${formatTRY(d)}`;
 }
 
+/** Formats an ISO date (YYYY-MM-DD) as e.g. "8 Sep 2026". */
+export function formatDate(isoDate: string): string {
+  return new Date(`${isoDate}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
 export function formatMonthsAsDuration(months: number): string {
   if (months < 1) return 'Less than a month';
   if (months === 1) return '1 month';

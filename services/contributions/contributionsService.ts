@@ -14,15 +14,21 @@ function requireData<T>(data: T | null, error: { message: string } | null, conte
   return data;
 }
 
-export async function getLatestValuation(clubId: string): Promise<LatestValuation | null> {
+export interface LatestValuationWithDate extends LatestValuation {
+  valuationDate: string;
+}
+
+export async function getLatestValuation(clubId: string): Promise<LatestValuationWithDate | null> {
   if (isDevMode) {
-    const latest = [...dev.valuations].sort((a, b) => b.valuation_date.localeCompare(a.valuation_date))[0];
-    return latest ? { portfolioValue: latest.portfolio_value, totalUnits: latest.total_units } : null;
+    const latest = [...dev.valuations].sort(
+      (a, b) => b.valuation_date.localeCompare(a.valuation_date) || b.created_at.localeCompare(a.created_at)
+    )[0];
+    return latest ? { portfolioValue: latest.portfolio_value, totalUnits: latest.total_units, valuationDate: latest.valuation_date } : null;
   }
 
   const { data, error } = await supabase
     .from('valuations')
-    .select('portfolio_value, total_units')
+    .select('portfolio_value, total_units, valuation_date')
     .eq('club_id', clubId)
     .order('valuation_date', { ascending: false })
     .order('created_at', { ascending: false })
@@ -31,7 +37,7 @@ export async function getLatestValuation(clubId: string): Promise<LatestValuatio
 
   if (error) throw new ContributionsServiceError(`getLatestValuation: ${error.message}`);
   if (!data) return null;
-  return { portfolioValue: data.portfolio_value, totalUnits: data.total_units };
+  return { portfolioValue: data.portfolio_value, totalUnits: data.total_units, valuationDate: data.valuation_date };
 }
 
 export async function getCurrentNav(clubId: string): Promise<Decimal> {

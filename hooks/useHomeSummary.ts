@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from './useAuth';
 import { useActiveClub } from './useActiveClub';
 import { getActiveMemberUnits } from '../services/clubs/clubsService';
-import { getCurrentNav, getTotalConfirmedContributions } from '../services/contributions/contributionsService';
+import { getLatestValuation, getTotalConfirmedContributions } from '../services/contributions/contributionsService';
 import { Decimal } from '../domain/decimal';
 import {
+  determineCurrentNav,
   computeMemberSharePercentage,
   computeMemberValue,
   computeNavPerformanceSinceInception,
@@ -21,6 +22,8 @@ export interface HomeSummary {
   performanceSinceInception: Decimal;
   netProfitLoss: Decimal;
   currentNav: Decimal;
+  /** null when no valuation has ever been recorded — NAV is still the club's initial default. */
+  valuationDate: string | null;
 }
 
 export function useHomeSummary() {
@@ -39,11 +42,12 @@ export function useHomeSummary() {
     setIsLoading(true);
     setError(null);
     try {
-      const [currentNav, memberUnits, totalConfirmedContributions] = await Promise.all([
-        getCurrentNav(activeClub.id),
+      const [latestValuation, memberUnits, totalConfirmedContributions] = await Promise.all([
+        getLatestValuation(activeClub.id),
         getActiveMemberUnits(activeClub.id),
         getTotalConfirmedContributions(activeClub.id),
       ]);
+      const currentNav = determineCurrentNav(latestValuation);
 
       const totalUnits = memberUnits.reduce((sum, m) => sum.add(m.units), new Decimal(0));
       const totalPortfolioValue = computeClubValueFromUnits(totalUnits, currentNav);
@@ -61,6 +65,7 @@ export function useHomeSummary() {
         performanceSinceInception,
         netProfitLoss,
         currentNav,
+        valuationDate: latestValuation?.valuationDate ?? null,
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load club summary');

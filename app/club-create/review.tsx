@@ -54,7 +54,7 @@ export default function ReviewStep() {
         <Row label="Protocol version" value={draft.protocolVersion} />
       </View>
       <Text variant="caption" tone="tertiary">
-        Invited members must already have a Group Finance account under the email you entered — they'll see this club next time they
+        Invited members must already have a Group Finance account under the email you entered — they&apos;ll see this club next time they
         sign in.
       </Text>
     </WizardStep>

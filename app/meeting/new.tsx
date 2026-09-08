@@ -14,6 +14,7 @@ export default function NewMeeting() {
   const { activeClub, isAdmin } = useActiveClub();
   const [title, setTitle] = useState('');
   const [date, setDate] = useState('');
+  const [agenda, setAgenda] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,7 +38,13 @@ export default function NewMeeting() {
     setError(null);
     setSubmitting(true);
     try {
-      await scheduleMeeting({ clubId: activeClub!.id, title, meetingDate: new Date(date).toISOString(), createdByUserId: user!.id });
+      await scheduleMeeting({
+        clubId: activeClub!.id,
+        title,
+        meetingDate: new Date(date).toISOString(),
+        agenda: agenda.trim() || undefined,
+        createdByUserId: user!.id,
+      });
       router.back();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to schedule meeting');
@@ -52,6 +59,14 @@ export default function NewMeeting() {
         <Text variant="h1">Schedule meeting</Text>
         <TextInput style={styles.input} placeholder="Title" placeholderTextColor={colors.textTertiary} value={title} onChangeText={setTitle} />
         <TextInput style={styles.input} placeholder="Date (YYYY-MM-DD)" placeholderTextColor={colors.textTertiary} value={date} onChangeText={setDate} />
+        <TextInput
+          style={[styles.input, styles.multiline]}
+          placeholder="Agenda (optional)"
+          placeholderTextColor={colors.textTertiary}
+          value={agenda}
+          onChangeText={setAgenda}
+          multiline
+        />
         {error ? <Text tone="negative">{error}</Text> : null}
         <Button label="Schedule" onPress={handleSubmit} loading={submitting} disabled={!title || !date} />
         <Button label="Cancel" variant="secondary" onPress={() => router.back()} />
@@ -73,4 +88,5 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.textPrimary,
   },
+  multiline: { minHeight: 90, textAlignVertical: 'top' },
 });

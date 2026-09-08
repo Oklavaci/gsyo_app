@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { View, StyleSheet, ActivityIndicator } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { Screen } from '../../../components/ui/Screen';
 import { Card } from '../../../components/ui/Card';
 import { Text } from '../../../components/ui/Text';
@@ -14,6 +15,10 @@ import { colors, spacing } from '../../../components/ui/theme';
 export default function ClubScreen() {
   const { activeClub, isLoading: clubLoading } = useActiveClub();
   const { roster, isLoading, error, refresh } = useClubRoster();
+
+  // A recorded valuation (or contribution) changes ownership value/P&L —
+  // refetch whenever this tab regains focus, not just on pull-to-refresh.
+  useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
 
   if (clubLoading) {
     return (

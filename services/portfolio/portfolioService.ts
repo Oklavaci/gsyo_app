@@ -1,7 +1,7 @@
 import { supabase } from '../supabase/client';
 import { logAuditEvent } from '../supabase/audit';
 import { Decimal } from '../../domain/decimal';
-import { applyBuy, applySell, type Position } from '../../domain/portfolio/positionEngine';
+import { applyBuy, applySell, computeUnrealizedPL, type Position } from '../../domain/portfolio/positionEngine';
 import {
   validateTransactionAgainstMandate,
   type Mandate,
@@ -14,6 +14,13 @@ import {
   planDistribution,
   type DistributionPlan,
 } from '../../domain/distributions/distributableProfit';
+import {
+  computePortfolioValuation,
+  type ExistingPosition,
+  type ValuationEntry,
+  type PortfolioValuation,
+} from '../../domain/portfolio/valuationEngine';
+import { rebuildPositionsFromLedger, type LedgerTransaction } from '../../domain/portfolio/positionProjection';
 import { getCurrentNav, getTotalConfirmedContributions } from '../contributions/contributionsService';
 import { getActiveMemberUnits } from '../clubs/clubsService';
 import { isDevMode } from '../../utils/devMode';
@@ -27,6 +34,7 @@ import type {
   PositionRow,
   TransactionRow,
   TransactionType,
+  ValuationRow,
 } from '../../types/database';
 
 export class PortfolioServiceError extends Error {}
@@ -373,6 +381,11 @@ export async function recordTransaction(input: RecordTransactionInput): Promise<
     }
   }
 
+  // Every transaction type moves cash — including DIVIDEND/INTEREST/FEE/TAX,
+  // which have no offsetting position of their own — so the cache's CASH
+  // row must be resynced here regardless of transaction type.
+  await syncCashPosition(input.clubId);
+
   await logAuditEvent({
     clubId: input.clubId,
     userId: input.executedByUserId,
@@ -504,7 +517,7 @@ export async function listDistributions(clubId: string): Promise<DistributionRow
  * distributions — a merely CALCULATED estimate is a draft that hasn't
  * actually paid anything out yet, so it must not reduce future profit.
  */
-async function getDistributionLedgerSummary(clubId: string): Promise<{
+export async function getDistributionLedgerSummary(clubId: string): Promise<{
   confirmedContributions: Decimal;
   realizedGainsFromSales: Decimal;
   dividendsReceived: Decimal;
@@ -648,4 +661,272 @@ export async function computeAndRecordDistribution(params: { clubId: string; act
   });
 
   return distributionRow;
+}
+
+// ---------------------------------------------------------------------
+// Portfolio valuation — the Manager-facing "Record Valuation" flow.
+// ---------------------------------------------------------------------
+
+export interface ValuationPositionPreview {
+  assetId: string;
+  symbol: string;
+  name: string;
+  assetClass: AssetRow['asset_class'];
+  quantity: Decimal;
+  /** Last known price, offered only as a starting point — never silently reused as the new one. */
+  lastPrice: Decimal;
+}
+
+export interface ValuationPreview {
+  positions: ValuationPositionPreview[];
+  cash: Decimal;
+  totalUnits: Decimal;
+  lastValuation: ValuationRow | null;
+}
+
+async function getLatestValuationRow(clubId: string): Promise<ValuationRow | null> {
+  if (isDevMode) {
+    const sorted = [...dev.valuations].sort(
+      (a, b) => b.valuation_date.localeCompare(a.valuation_date) || b.created_at.localeCompare(a.created_at)
+    );
+    return sorted[0] ?? null;
+  }
+  const { data, error } = await supabase
+    .from('valuations')
+    .select('*')
+    .eq('club_id', clubId)
+    .order('valuation_date', { ascending: false })
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new PortfolioServiceError(`getLatestValuationRow: ${error.message}`);
+  return data;
+}
+
+/**
+ * Keeps the club's CASH position row (the "Cash" line the Portfolio tab
+ * shows) equal to the ledger-derived balance — never a stale, separately
+ * maintained figure. Called after every transaction (BUY/SELL change it by
+ * moving money into/out of a position; DIVIDEND/INTEREST/FEE/TAX change it
+ * directly with no offsetting position) and after every valuation, so the
+ * positions cache never drifts from the ledger it's a projection of.
+ */
+async function syncCashPosition(clubId: string): Promise<void> {
+  const cash = await getLedgerDerivedCash(clubId);
+  const cashAsset = await findOrCreateAsset({ symbol: 'TRY', name: 'Cash (TRY)', assetClass: 'CASH' });
+
+  const positionUpsert = {
+    club_id: clubId,
+    asset_id: cashAsset.id,
+    quantity: cash.toFixed(6),
+    average_cost: '1.000000',
+    cost_basis: cash.toFixed(2),
+    current_price: '1.000000',
+    market_value: cash.toFixed(2),
+    unrealized_profit_loss: '0.00',
+    updated_at: new Date().toISOString(),
+  };
+
+  if (isDevMode) {
+    const index = dev.positions.findIndex((p) => p.asset_id === cashAsset.id);
+    const row: PositionRow = { id: index >= 0 ? dev.positions[index].id : dev.genId('dev-position'), ...positionUpsert };
+    if (index >= 0) dev.positions[index] = row;
+    else dev.positions.push(row);
+    return;
+  }
+
+  const { error } = await supabase.from('positions').upsert(positionUpsert, { onConflict: 'club_id,asset_id' });
+  if (error) throw new PortfolioServiceError(`syncCashPosition: ${error.message}`);
+}
+
+async function getLedgerDerivedCash(clubId: string): Promise<Decimal> {
+  const ledger = await getDistributionLedgerSummary(clubId);
+  return computeAvailableCash({
+    confirmedContributions: ledger.confirmedContributions,
+    sellNetProceeds: ledger.sellNetProceeds,
+    dividendsReceived: ledger.dividendsReceived,
+    interestReceived: ledger.interestReceived,
+    buyNetCost: ledger.buyNetCost,
+    feesAndTaxesPaid: ledger.feesAndTaxesPaid,
+    distributionsAlreadyPaid: ledger.distributionsAlreadyPaid,
+  });
+}
+
+/**
+ * Everything a Manager needs to fill out the Record Valuation form: every
+ * currently-held non-cash position to price, the club's actual cash
+ * balance (derived from the ledger — not an editable field anywhere in
+ * this flow), and the total units a NAV will be divided across.
+ */
+export async function getValuationPreview(clubId: string): Promise<ValuationPreview> {
+  const [positions, cash, memberUnits, lastValuation] = await Promise.all([
+    listPositions(clubId),
+    getLedgerDerivedCash(clubId),
+    getActiveMemberUnits(clubId),
+    getLatestValuationRow(clubId),
+  ]);
+
+  return {
+    positions: positions
+      .filter((p) => p.assets.asset_class !== 'CASH')
+      .map((p) => ({
+        assetId: p.asset_id,
+        symbol: p.assets.symbol,
+        name: p.assets.name,
+        assetClass: p.assets.asset_class,
+        quantity: new Decimal(p.quantity),
+        lastPrice: new Decimal(p.current_price),
+      })),
+    cash,
+    totalUnits: memberUnits.reduce((sum, m) => sum.add(m.units), new Decimal(0)),
+    lastValuation,
+  };
+}
+
+export interface RecordValuationInput {
+  clubId: string;
+  entries: { assetId: string; price: string | number }[];
+  note?: string;
+  actingUserId: string;
+}
+
+/**
+ * Records an immutable valuation snapshot. Prices every currently-held
+ * (non-cash) position — rejecting an incomplete or invalid entry before
+ * anything is written, via the domain layer's validateValuationCompleteness
+ * — pulls cash from the ledger, and computes total portfolio value and NAV
+ * entirely in the domain layer (computePortfolioValuation). There is no
+ * parameter anywhere in this path for a hand-typed portfolio total.
+ */
+export async function recordValuation(input: RecordValuationInput): Promise<{ valuation: ValuationRow; result: PortfolioValuation }> {
+  const [positions, cash, memberUnits] = await Promise.all([
+    listPositions(input.clubId),
+    getLedgerDerivedCash(input.clubId),
+    getActiveMemberUnits(input.clubId),
+  ]);
+
+  const nonCashPositions: ExistingPosition[] = positions
+    .filter((p) => p.assets.asset_class !== 'CASH')
+    .map((p) => ({ assetId: p.asset_id, quantity: p.quantity }));
+  const entries: ValuationEntry[] = input.entries.map((e) => ({ assetId: e.assetId, price: e.price }));
+  const totalUnits = memberUnits.reduce((sum, m) => sum.add(m.units), new Decimal(0));
+
+  // Throws ValuationEngineError — propagated as-is — if any held position
+  // lacks a price, a price is negative, or an unheld asset was priced.
+  // Nothing below runs until a complete, valid valuation has been computed.
+  const result = computePortfolioValuation(nonCashPositions, entries, cash, totalUnits);
+
+  const valuationInsert = {
+    club_id: input.clubId,
+    valuation_date: new Date().toISOString().slice(0, 10),
+    portfolio_value: result.totalPortfolioValue.toFixed(2),
+    total_units: result.totalUnits.toFixed(6),
+    nav: result.nav.toFixed(6),
+    cash_value: result.cash.toFixed(2),
+    note: input.note ?? null,
+  };
+
+  let valuationRow: ValuationRow;
+  if (isDevMode) {
+    valuationRow = { id: dev.genId('dev-valuation'), created_at: new Date().toISOString(), created_by: input.actingUserId, ...valuationInsert };
+    dev.valuations.push(valuationRow);
+  } else {
+    const { data, error } = await supabase
+      .from('valuations')
+      .insert({ ...valuationInsert, created_by: input.actingUserId })
+      .select('*')
+      .single();
+    valuationRow = requireData(data, error, 'recordValuation (insert)');
+  }
+
+  // Keep the positions cache in step with the valuation just recorded, via
+  // the same domain P/L function recordTransaction uses — never hand-set.
+  for (const valued of result.positions) {
+    const existing = positions.find((p) => p.asset_id === valued.assetId);
+    if (!existing) continue;
+    const { unrealizedProfitLoss } = computeUnrealizedPL(valued.quantity, valued.price, existing.cost_basis);
+    const positionUpdate = {
+      current_price: valued.price.toFixed(6),
+      market_value: valued.marketValue.toFixed(2),
+      unrealized_profit_loss: unrealizedProfitLoss.toFixed(2),
+      updated_at: new Date().toISOString(),
+    };
+    if (isDevMode) {
+      const idx = dev.positions.findIndex((p) => p.asset_id === valued.assetId);
+      if (idx >= 0) dev.positions[idx] = { ...dev.positions[idx], ...positionUpdate };
+    } else {
+      const { error } = await supabase.from('positions').update(positionUpdate).eq('club_id', input.clubId).eq('asset_id', valued.assetId);
+      if (error) throw new PortfolioServiceError(`recordValuation (position update): ${error.message}`);
+    }
+  }
+
+  // A valuation doesn't itself move cash, but this is a reliable moment to
+  // correct any prior drift between the cached CASH row and the ledger.
+  await syncCashPosition(input.clubId);
+
+  await logAuditEvent({
+    clubId: input.clubId,
+    userId: input.actingUserId,
+    eventType: 'VALUATION_RECORDED',
+    entityType: 'valuation',
+    entityId: valuationRow.id,
+    eventData: { portfolioValue: valuationRow.portfolio_value, nav: valuationRow.nav },
+  });
+
+  return { valuation: valuationRow, result };
+}
+
+// ---------------------------------------------------------------------
+// Position cache reconciliation — a deterministic rebuild from the ledger,
+// for recovery if the incrementally-maintained cache in recordTransaction
+// ever drifts (e.g. a partial write left it inconsistent). Positions are
+// documented as a derived cache of the transaction ledger (spec /
+// 20260101000003_financial_tables.sql); this is what makes that true in
+// practice, not just in a comment.
+// ---------------------------------------------------------------------
+export async function rebuildPositionsCache(clubId: string): Promise<void> {
+  const transactions = isDevMode ? (dev.transactions as TransactionRow[]) : await fetchAllTransactions(clubId);
+  const ledgerTransactions: LedgerTransaction[] = transactions.map((t) => ({
+    assetId: t.asset_id,
+    transactionType: t.transaction_type,
+    transactionDate: t.transaction_date,
+    createdAt: t.created_at,
+    quantity: t.quantity,
+    unitPrice: t.unit_price,
+    commission: t.commission,
+    tax: t.tax,
+    otherFees: t.other_fees,
+  }));
+
+  const projected = rebuildPositionsFromLedger(ledgerTransactions);
+  const existingPositions = await listPositions(clubId);
+
+  for (const [assetId, proj] of projected) {
+    const existing = existingPositions.find((p) => p.asset_id === assetId);
+    const currentPrice = existing ? new Decimal(existing.current_price) : new Decimal(0);
+    const marketValue = proj.quantity.mul(currentPrice);
+    const positionUpsert = {
+      club_id: clubId,
+      asset_id: assetId,
+      quantity: proj.quantity.toFixed(6),
+      average_cost: proj.averageCost.toFixed(6),
+      cost_basis: proj.costBasis.toFixed(2),
+      current_price: currentPrice.toFixed(6),
+      market_value: marketValue.toFixed(2),
+      unrealized_profit_loss: marketValue.sub(proj.costBasis).toFixed(2),
+      updated_at: new Date().toISOString(),
+    };
+
+    if (isDevMode) {
+      const index = dev.positions.findIndex((p) => p.asset_id === assetId);
+      const row: PositionRow = { id: index >= 0 ? dev.positions[index].id : dev.genId('dev-position'), ...positionUpsert };
+      if (index >= 0) dev.positions[index] = row;
+      else dev.positions.push(row);
+    } else {
+      const { error } = await supabase.from('positions').upsert(positionUpsert, { onConflict: 'club_id,asset_id' });
+      if (error) throw new PortfolioServiceError(`rebuildPositionsCache: ${error.message}`);
+    }
+  }
+
+  await syncCashPosition(clubId);
 }

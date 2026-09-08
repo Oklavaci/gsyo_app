@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View } from 'react-native';
 import { router } from 'expo-router';
 import { WizardStep } from '../../components/forms/WizardStep';
 import { LabeledInput } from '../../components/forms/LabeledInput';

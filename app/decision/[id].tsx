@@ -7,7 +7,7 @@ import { Button } from '../../components/ui/Button';
 import { colors, spacing } from '../../components/ui/theme';
 import { useAuth } from '../../hooks/useAuth';
 import { useActiveClub } from '../../hooks/useActiveClub';
-import { listVotes, castVote, getDecision } from '../../services/governance/governanceService';
+import { listVotes, castVote, getDecision, updateDecisionStatus } from '../../services/governance/governanceService';
 import { getActiveMemberUnits } from '../../services/clubs/clubsService';
 import { evaluateDecision } from '../../domain/governance/governanceEngine';
 import type { DecisionRow, VoteRow } from '../../types/database';
@@ -48,10 +48,27 @@ export default function DecisionDetail() {
   }, [load]);
 
   async function handleVote(vote: 'YES' | 'NO' | 'ABSTAIN') {
-    if (!activeClub || !activeMembership || !user) return;
+    if (!activeClub || !activeMembership || !user || !decision) return;
     setSubmitting(true);
     try {
       await castVote({ clubId: activeClub.id, decisionId: id, memberId: activeMembership.id, vote, votingUserId: user.id });
+
+      // Persist the outcome the moment enough YES votes are in — the
+      // decision's stored status must reflect reality, not just what this
+      // screen happens to compute on the fly.
+      if (decision.status === 'OPEN') {
+        const freshVotes = await listVotes(id);
+        const memberUnits = await getActiveMemberUnits(activeClub.id);
+        const freshOutcome = evaluateDecision(
+          freshVotes.map((v) => ({ membershipId: v.member_id, vote: v.vote })),
+          memberUnits.length,
+          decision.required_approval_percentage
+        );
+        if (freshOutcome.status === 'APPROVED') {
+          await updateDecisionStatus({ clubId: activeClub.id, decisionId: id, status: 'APPROVED', actingUserId: user.id });
+        }
+      }
+
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to cast vote');
@@ -91,17 +108,23 @@ export default function DecisionDetail() {
                 <Text variant="bodyMedium">
                   {outcome.yesCount} / {outcome.eligibleVoterCount} approved · needs {Math.round(Number(decision.required_approval_percentage) * 100)}%
                 </Text>
-                <Text variant="caption" tone={outcome.status === 'APPROVED' ? 'positive' : 'tertiary'}>
-                  {outcome.status}
+                <Text variant="caption" tone={decision.status === 'APPROVED' ? 'positive' : decision.status === 'REJECTED' ? 'negative' : 'tertiary'}>
+                  {decision.status}
                 </Text>
               </View>
             ) : null}
 
-            <View style={styles.voteRow}>
-              <Button label="Yes" onPress={() => handleVote('YES')} loading={submitting} variant={myVote === 'YES' ? 'primary' : 'secondary'} />
-              <Button label="No" onPress={() => handleVote('NO')} loading={submitting} variant={myVote === 'NO' ? 'danger' : 'secondary'} />
-              <Button label="Abstain" onPress={() => handleVote('ABSTAIN')} loading={submitting} variant="secondary" />
-            </View>
+            {decision.status === 'OPEN' ? (
+              <View style={styles.voteRow}>
+                <Button label="Yes" onPress={() => handleVote('YES')} loading={submitting} variant={myVote === 'YES' ? 'primary' : 'secondary'} />
+                <Button label="No" onPress={() => handleVote('NO')} loading={submitting} variant={myVote === 'NO' ? 'danger' : 'secondary'} />
+                <Button label="Abstain" onPress={() => handleVote('ABSTAIN')} loading={submitting} variant="secondary" />
+              </View>
+            ) : (
+              <Text variant="body" tone="secondary">
+                This decision is {decision.status.toLowerCase()} — voting is closed.
+              </Text>
+            )}
           </>
         ) : null}
 
