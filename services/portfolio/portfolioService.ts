@@ -268,6 +268,20 @@ export async function recordTransaction(input: RecordTransactionInput): Promise<
     netAmount = grossAmount;
   }
 
+  // A club can't spend cash it doesn't have — this is a basic solvency
+  // check, independent of and unaffected by mandate policy (mandates are
+  // informational only; see recordTransaction's doc comment above). Only
+  // cash-spending transaction types are checked; SELL/DIVIDEND/INTEREST
+  // bring cash in and can never push the balance negative by themselves.
+  if (input.transactionType === 'BUY' || input.transactionType === 'FEE' || input.transactionType === 'TAX') {
+    const availableCash = await getLedgerDerivedCash(input.clubId);
+    if (netAmount.gt(availableCash)) {
+      throw new PortfolioServiceError(
+        `Insufficient cash: this would cost ${netAmount.toFixed(2)} TRY, but the club only has ${availableCash.toFixed(2)} TRY available.`
+      );
+    }
+  }
+
   const transactionInsert = {
     club_id: input.clubId,
     asset_id: input.assetId,
