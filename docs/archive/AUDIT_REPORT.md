@@ -1,3 +1,5 @@
+> Historical report. Some statements have been superseded. See the root README and current verification notes.
+
 # MVP Verification & Financial Core — Audit Report
 
 Date: 2026-09-08

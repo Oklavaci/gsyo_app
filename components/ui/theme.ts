@@ -9,7 +9,7 @@ export const colors = {
   border: '#E4E4E0',
   textPrimary: '#14161A',
   textSecondary: '#5B6068',
-  textTertiary: '#8A8F98',
+  textTertiary: '#69746F',
   accent: '#1B3B36', // deep green — trust, not trading-app neon
   accentSoft: '#E7EEEC',
   positive: '#1F7A4D',
@@ -29,12 +29,12 @@ export const spacing = {
 };
 
 export const typography = {
-  display: { fontSize: 34, fontWeight: '600' as const, letterSpacing: -0.5 },
+  display: { fontSize: 32, fontWeight: '600' as const, letterSpacing: -0.5 },
   h1: { fontSize: 22, fontWeight: '600' as const },
   h2: { fontSize: 18, fontWeight: '600' as const },
-  body: { fontSize: 15, fontWeight: '400' as const },
+  body: { fontSize: 15, lineHeight: 22, fontWeight: '400' as const },
   bodyMedium: { fontSize: 15, fontWeight: '500' as const },
-  caption: { fontSize: 13, fontWeight: '400' as const },
+  caption: { fontSize: 13, lineHeight: 19, fontWeight: '400' as const },
   label: { fontSize: 12, fontWeight: '500' as const, letterSpacing: 0.4 },
 };
 

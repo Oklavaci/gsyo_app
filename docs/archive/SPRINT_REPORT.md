@@ -1,3 +1,5 @@
+> Historical report. Some statements have been superseded. See the root README and current verification notes.
+
 # Sprint Report — Resolving the Five Pilot Blockers
 
 Date: 2026-09-08. Follows [AUDIT_REPORT.md](AUDIT_REPORT.md) from the prior verification pass.

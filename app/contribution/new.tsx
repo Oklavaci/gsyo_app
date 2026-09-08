@@ -3,6 +3,7 @@ import { View, TextInput, StyleSheet, ScrollView, Pressable } from 'react-native
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from '../../components/ui/Text';
+import { FormHeader } from '../../components/ui/FormHeader';
 import { Button } from '../../components/ui/Button';
 import { colors, radii, spacing } from '../../components/ui/theme';
 import { useAuth } from '../../hooks/useAuth';
@@ -73,8 +74,8 @@ export default function NewContribution() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text variant="h1">Record contribution</Text>
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        <FormHeader title="Record contribution" />
         <Text variant="body" tone="secondary">
           {canRecordForOthers
             ? 'Records and confirms immediately — units are issued at today’s NAV.'
@@ -93,6 +94,8 @@ export default function NewContribution() {
               {members.map((m) => (
                 <Pressable
                   key={m.id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: memberId === m.id }}
                   onPress={() => setMemberId(m.id)}
                   style={[styles.segment, memberId === m.id && styles.segmentActive]}
                 >
@@ -110,7 +113,7 @@ export default function NewContribution() {
         )}
 
         <Field label="Amount (TRY)">
-          <TextInput
+          <TextInput accessibilityLabel="Amount (TRY)"
             style={styles.input}
             value={amount}
             onChangeText={setAmount}
@@ -120,16 +123,16 @@ export default function NewContribution() {
         </Field>
 
         <Field label="Date (YYYY-MM-DD)">
-          <TextInput style={styles.input} value={date} onChangeText={setDate} placeholderTextColor={colors.textTertiary} />
+          <TextInput accessibilityLabel="Date (YYYY-MM-DD)" style={styles.input} value={date} onChangeText={setDate} placeholderTextColor={colors.textTertiary} />
         </Field>
 
         <Field label="Notes (optional)">
-          <TextInput style={styles.input} value={notes} onChangeText={setNotes} placeholderTextColor={colors.textTertiary} />
+          <TextInput accessibilityLabel="Notes (optional)" style={styles.input} value={notes} onChangeText={setNotes} placeholderTextColor={colors.textTertiary} />
         </Field>
 
         {error ? <Text tone="negative">{error}</Text> : null}
 
-        <Button label="Record contribution" onPress={handleSubmit} loading={submitting} disabled={!amount || Number(amount) <= 0} />
+        <Button label="Record contribution" onPress={handleSubmit} loading={submitting} disabled={!amount || !Number.isFinite(Number(amount)) || Number(amount) <= 0} />
         <Button label="Cancel" variant="secondary" onPress={() => router.back()} />
       </ScrollView>
     </SafeAreaView>
@@ -149,8 +152,9 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg },
+  content: { width: '100%', maxWidth: 680, alignSelf: 'center', padding: spacing.lg, gap: spacing.lg },
   input: {
+    minHeight: 48,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     backgroundColor: colors.surface,
@@ -161,6 +165,6 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   segmented: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  segment: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radii.sm, backgroundColor: colors.surfaceMuted },
-  segmentActive: { backgroundColor: colors.accentSoft },
+  segment: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radii.sm, backgroundColor: colors.surfaceMuted },
+  segmentActive: { backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.accent },
 });

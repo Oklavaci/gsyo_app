@@ -6,7 +6,12 @@
     "release": {
       "distribution": "internal",
       "android": {
-        "buildType": "apk"
+        "buildType": "apk",
+        "autoIncrement": true
+      },
+      "environment": "preview",
+      "env": {
+        "EXPO_PUBLIC_DEV_MODE": "false"
       }
     }
   }

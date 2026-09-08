@@ -2,6 +2,7 @@ import React, { useCallback } from 'react';
 import { View, StyleSheet, ActivityIndicator } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Screen } from '../../../components/ui/Screen';
+import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { Text } from '../../../components/ui/Text';
 import { ClubHeader } from '../../../components/cards/ClubHeader';
@@ -41,16 +42,10 @@ export default function ActivityScreen() {
     <Screen onRefresh={refresh} refreshing={isLoading}>
       <ClubHeader title="Activity" />
 
-      <Card style={styles.actionsRow}>
-        <Text variant="bodyMedium" tone="accent" onPress={() => router.push('/contribution/new')}>
-          + Record a contribution
-        </Text>
-        {isManager ? (
-          <Text variant="bodyMedium" tone="accent" onPress={() => router.push('/transaction/new')}>
-            + Record a transaction
-          </Text>
-        ) : null}
-      </Card>
+      <View style={styles.actionsRow}>
+        <Button label="Add contribution" onPress={() => router.push('/contribution/new')} />
+        {isManager ? <Button label="Record transaction" variant="secondary" onPress={() => router.push('/transaction/new')} /> : null}
+      </View>
 
       {error ? (
         <Card>
@@ -89,5 +84,5 @@ export default function ActivityScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xxl },
-  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
+  actionsRow: { gap: spacing.sm },
 });

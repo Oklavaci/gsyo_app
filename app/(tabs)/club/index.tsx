@@ -99,7 +99,7 @@ export default function ClubScreen() {
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xxl },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start' },
-  badges: { flexDirection: 'row', gap: spacing.xs, marginTop: spacing.xs },
-  metricsRow: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider, paddingTop: spacing.sm },
-  metric: { gap: 2 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.xs },
+  metricsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, justifyContent: 'space-between', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider, paddingTop: spacing.sm },
+  metric: { gap: 4, minWidth: 100, flexGrow: 1 },
 });

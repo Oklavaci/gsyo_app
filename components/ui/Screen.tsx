@@ -23,6 +23,9 @@ export function Screen({ children, scroll = true, onRefresh, refreshing, content
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        keyboardDismissMode="on-drag"
         contentContainerStyle={[styles.content, contentStyle]}
         refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} /> : undefined}
       >
@@ -34,5 +37,5 @@ export function Screen({ children, scroll = true, onRefresh, refreshing, content
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.lg },
+  content: { width: '100%', maxWidth: 680, alignSelf: 'center', padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.lg },
 });

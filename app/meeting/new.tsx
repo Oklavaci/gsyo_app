@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { View, TextInput, StyleSheet } from 'react-native';
+import { View, ScrollView, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from '../../components/ui/Text';
+import { FormHeader } from '../../components/ui/FormHeader';
 import { Button } from '../../components/ui/Button';
-import { colors, radii, spacing } from '../../components/ui/theme';
+import { LabeledInput } from '../../components/forms/LabeledInput';
+import { colors, spacing } from '../../components/ui/theme';
 import { useAuth } from '../../hooks/useAuth';
 import { useActiveClub } from '../../hooks/useActiveClub';
 import { scheduleMeeting } from '../../services/governance/governanceService';
@@ -55,12 +57,13 @@ export default function NewMeeting() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <View style={styles.content}>
-        <Text variant="h1">Schedule meeting</Text>
-        <TextInput style={styles.input} placeholder="Title" placeholderTextColor={colors.textTertiary} value={title} onChangeText={setTitle} />
-        <TextInput style={styles.input} placeholder="Date (YYYY-MM-DD)" placeholderTextColor={colors.textTertiary} value={date} onChangeText={setDate} />
-        <TextInput
-          style={[styles.input, styles.multiline]}
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+        <FormHeader title="Schedule meeting" />
+        <LabeledInput label="Title" placeholder="e.g. Monthly club review" placeholderTextColor={colors.textTertiary} value={title} onChangeText={setTitle} />
+        <LabeledInput label="Date (YYYY-MM-DD)" placeholder="2026-10-01" placeholderTextColor={colors.textTertiary} value={date} onChangeText={setDate} />
+        <LabeledInput
+          label="Agenda (optional)"
+          style={styles.multiline}
           placeholder="Agenda (optional)"
           placeholderTextColor={colors.textTertiary}
           value={agenda}
@@ -70,23 +73,13 @@ export default function NewMeeting() {
         {error ? <Text tone="negative">{error}</Text> : null}
         <Button label="Schedule" onPress={handleSubmit} loading={submitting} disabled={!title || !date} />
         <Button label="Cancel" variant="secondary" onPress={() => router.back()} />
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg },
-  input: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    fontSize: 15,
-    color: colors.textPrimary,
-  },
+  content: { width: '100%', maxWidth: 680, alignSelf: 'center', padding: spacing.lg, gap: spacing.lg },
   multiline: { minHeight: 90, textAlignVertical: 'top' },
 });

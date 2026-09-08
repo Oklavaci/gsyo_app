@@ -1,6 +1,6 @@
 {
   "name": "gsyo_app",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "main": "expo-router/entry",
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -42,7 +42,8 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "lint": "expo lint",
-    "db:seed": "ts-node --project scripts/tsconfig.json scripts/seed.ts"
+    "db:seed": "ts-node --project scripts/tsconfig.json scripts/seed.ts",
+    "typecheck": "tsc --noEmit"
   },
   "jest": {
     "preset": "jest-expo",

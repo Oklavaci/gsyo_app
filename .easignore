@@ -1,0 +1,64 @@
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Supabase CLI
+supabase/.temp/
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# local env files
+.env
+.env*.local
+.env.seed
+
+# typescript
+*.tsbuildinfo
+
+# test coverage
+coverage/
+
+# generated native folders
+/ios
+/android
+
+# Local configuration and release artifacts
+.env.*
+!.env.example
+!.env.seed.example
+*.apk
+*.aab
+credentials.json
+
+# Do not upload local administrative tooling/configuration
+.git/
+.env
+.env.*
+docs/
+coverage/

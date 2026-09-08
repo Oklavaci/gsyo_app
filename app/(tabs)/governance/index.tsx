@@ -2,6 +2,7 @@ import React, { useCallback } from 'react';
 import { View, StyleSheet, ActivityIndicator, Pressable } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Screen } from '../../../components/ui/Screen';
+import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { Text } from '../../../components/ui/Text';
 import { ClubHeader } from '../../../components/cards/ClubHeader';
@@ -19,15 +20,6 @@ const ASSET_CLASS_LABEL: Record<string, string> = {
   CASH: 'Cash',
   DEPOSIT: 'Deposits',
 };
-
-// Reference thresholds shown for orientation; the binding figure is always
-// the required_approval_percentage stored on each individual decision.
-const GOVERNANCE_RULE_REFERENCE: { label: string; fraction: number }[] = [
-  { label: 'Strategy Amendment', fraction: 4 / 6 },
-  { label: 'Manager Change', fraction: 4 / 6 },
-  { label: 'New Member', fraction: 1 },
-  { label: 'Protocol Change', fraction: 1 },
-];
 
 export default function GovernanceScreen() {
   const { activeClub, isLoading: clubLoading, isAdmin } = useActiveClub();
@@ -72,42 +64,10 @@ export default function GovernanceScreen() {
       ) : summary ? (
         <>
           <Card>
-            <Text variant="h2">Investment Mandate</Text>
-            {summary.activeMandate ? (
-              <>
-                {summary.activeMandate.limits.map((l) => (
-                  <View key={l.id} style={styles.row}>
-                    <Text variant="body">{ASSET_CLASS_LABEL[l.asset_class] ?? l.asset_class}</Text>
-                    <Text variant="bodyMedium">
-                      {formatPercent(l.minimum_percentage, { decimals: 0 })}–{formatPercent(l.maximum_percentage, { decimals: 0 })}
-                    </Text>
-                  </View>
-                ))}
-                <View style={styles.row}>
-                  <Text variant="body">Single Stock Maximum</Text>
-                  <Text variant="bodyMedium">{formatPercent(summary.activeMandate.mandate.single_asset_max_percentage, { decimals: 0 })}</Text>
-                </View>
-                <View style={styles.row}>
-                  <Text variant="body">Leverage</Text>
-                  <Text variant="bodyMedium" tone="negative">
-                    Not Allowed
-                  </Text>
-                </View>
-              </>
-            ) : (
-              <Text variant="body" tone="secondary">
-                No active mandate configured.
-              </Text>
-            )}
-          </Card>
-
-          <Card>
             <View style={styles.sectionHeaderRow}>
               <Text variant="h2">Meetings</Text>
               {isAdmin ? (
-                <Text variant="caption" tone="accent" onPress={() => router.push('/meeting/new')}>
-                  + Schedule
-                </Text>
+                <Button label="Schedule" variant="secondary" onPress={() => router.push('/meeting/new')} />
               ) : null}
             </View>
             {summary.upcomingMeetings.length === 0 ? (
@@ -122,7 +82,7 @@ export default function GovernanceScreen() {
                 <View key={m.id} style={{ gap: 2 }}>
                   <View style={styles.row}>
                     <Text variant="body" tone="secondary">
-                      {new Date(m.meeting_date).toLocaleDateString()}
+                      {new Date(m.meeting_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </Text>
                     <Text variant="bodyMedium">{m.title}</Text>
                   </View>
@@ -142,7 +102,7 @@ export default function GovernanceScreen() {
                 {summary.previousMeetings.slice(0, 3).map((m) => (
                   <View key={m.id} style={styles.row}>
                     <Text variant="body" tone="secondary">
-                      {new Date(m.meeting_date).toLocaleDateString()}
+                      {new Date(m.meeting_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </Text>
                     <Text variant="bodyMedium">{m.title}</Text>
                   </View>
@@ -155,9 +115,7 @@ export default function GovernanceScreen() {
             <View style={styles.sectionHeaderRow}>
               <Text variant="h2">Decisions</Text>
               {isAdmin ? (
-                <Text variant="caption" tone="accent" onPress={() => router.push('/decision/new')}>
-                  + New decision
-                </Text>
+                <Button label="New decision" variant="secondary" onPress={() => router.push('/decision/new')} />
               ) : null}
             </View>
             {summary.openDecisions.length === 0 && summary.decisionHistory.length === 0 ? (
@@ -197,13 +155,34 @@ export default function GovernanceScreen() {
           </Card>
 
           <Card>
-            <Text variant="h2">Governance Rules</Text>
-            {GOVERNANCE_RULE_REFERENCE.map((rule) => (
-              <View key={rule.label} style={styles.row}>
-                <Text variant="body">{rule.label}</Text>
-                <Text variant="bodyMedium">{Math.round(rule.fraction * 6)} / 6 approval</Text>
-              </View>
-            ))}
+            <Text variant="h2">Investment guidelines</Text>
+            <Text variant="caption" tone="secondary">Club reminders. These guidelines do not block the manager from recording activity.</Text>
+            {summary.activeMandate ? (
+              <>
+                {summary.activeMandate.limits.map((l) => (
+                  <View key={l.id} style={styles.row}>
+                    <Text variant="body">{ASSET_CLASS_LABEL[l.asset_class] ?? l.asset_class}</Text>
+                    <Text variant="bodyMedium">
+                      {formatPercent(l.minimum_percentage, { decimals: 0 })}–{formatPercent(l.maximum_percentage, { decimals: 0 })}
+                    </Text>
+                  </View>
+                ))}
+                <View style={styles.row}>
+                  <Text variant="body">Single Stock Maximum</Text>
+                  <Text variant="bodyMedium">{formatPercent(summary.activeMandate.mandate.single_asset_max_percentage, { decimals: 0 })}</Text>
+                </View>
+                <View style={styles.row}>
+                  <Text variant="body">Leverage</Text>
+                  <Text variant="bodyMedium">
+                    {summary.activeMandate.mandate.leverage_allowed ? 'Allowed' : 'Not allowed'}
+                  </Text>
+                </View>
+              </>
+            ) : (
+              <Text variant="body" tone="secondary">
+                No active mandate configured.
+              </Text>
+            )}
           </Card>
 
           <Card>
@@ -222,7 +201,7 @@ export default function GovernanceScreen() {
                     Effective
                   </Text>
                   <Text variant="bodyMedium">
-                    {summary.activeProtocol.effective_date ? new Date(summary.activeProtocol.effective_date).toLocaleDateString() : '—'}
+                    {summary.activeProtocol.effective_date ? new Date(summary.activeProtocol.effective_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
                   </Text>
                 </View>
               </>
@@ -252,7 +231,7 @@ export default function GovernanceScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xxl },
-  row: { flexDirection: 'row', justifyContent: 'space-between' },
+  row: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm },
   sectionHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   historyBlock: { gap: 2, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider, paddingTop: spacing.sm },
   decisionRow: {

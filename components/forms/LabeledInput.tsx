@@ -13,14 +13,15 @@ export function LabeledInput({ label, style, ...rest }: Props) {
       <Text variant="label" tone="tertiary">
         {label.toUpperCase()}
       </Text>
-      <TextInput style={[styles.input, style]} placeholderTextColor={colors.textTertiary} {...rest} />
+      <TextInput accessibilityLabel={label} style={[styles.input, style]} placeholderTextColor={colors.textTertiary} {...rest} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   input: {
-    borderWidth: StyleSheet.hairlineWidth,
+    minHeight: 48,
+    borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
     borderRadius: radii.md,

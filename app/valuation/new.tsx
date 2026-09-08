@@ -3,6 +3,7 @@ import { View, TextInput, StyleSheet, ScrollView, ActivityIndicator } from 'reac
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from '../../components/ui/Text';
+import { FormHeader } from '../../components/ui/FormHeader';
 import { Button } from '../../components/ui/Button';
 import { colors, radii, spacing } from '../../components/ui/theme';
 import { useAuth } from '../../hooks/useAuth';
@@ -106,8 +107,8 @@ export default function NewValuation() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text variant="h1">Record valuation</Text>
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        <FormHeader title="Record valuation" />
         <Text variant="body" tone="secondary">
           Enter today&apos;s price for every position the club currently holds. Cash is pulled automatically from the
           contribution/transaction ledger — it isn&apos;t editable here.
@@ -139,6 +140,7 @@ export default function NewValuation() {
                     </Text>
                   </View>
                   <TextInput
+                    accessibilityLabel={`${p.symbol} price in TRY`}
                     style={styles.priceInput}
                     value={prices[p.assetId] ?? ''}
                     onChangeText={(v) => setPrices((prev) => ({ ...prev, [p.assetId]: v }))}
@@ -211,8 +213,9 @@ function SummaryRow({ label, value, emphasized }: { label: string; value: string
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg },
+  content: { width: '100%', maxWidth: 680, alignSelf: 'center', padding: spacing.lg, gap: spacing.lg },
   input: {
+    minHeight: 48,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     backgroundColor: colors.surface,
@@ -231,6 +234,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
   },
   priceInput: {
+    minHeight: 48,
     width: 110,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
@@ -248,5 +252,5 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     padding: spacing.md,
   },
-  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  summaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'space-between', alignItems: 'center' },
 });

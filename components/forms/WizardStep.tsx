@@ -22,7 +22,7 @@ interface Props {
 export function WizardStep({ step, totalSteps, title, subtitle, children, onNext, onBack, nextLabel = 'Continue', nextDisabled, nextLoading, error }: Props) {
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <Text variant="label" tone="tertiary">
           STEP {step} OF {totalSteps}
         </Text>
@@ -52,7 +52,7 @@ export function WizardStep({ step, totalSteps, title, subtitle, children, onNext
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
+  content: { width: '100%', maxWidth: 680, alignSelf: 'center', padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
   progressTrack: { height: 4, borderRadius: 2, backgroundColor: colors.surfaceMuted, overflow: 'hidden' },
   progressFill: { height: 4, backgroundColor: colors.accent },
   body: { gap: spacing.lg, marginTop: spacing.md },

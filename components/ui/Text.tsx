@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text as RNText, TextProps, StyleSheet } from 'react-native';
+import { Text as RNText, TextProps } from 'react-native';
 import { colors, typography } from './theme';
 
 type Variant = keyof typeof typography;
@@ -22,5 +22,3 @@ const toneColor: Record<Tone, string> = {
 export function Text({ variant = 'body', tone = 'primary', style, ...rest }: Props) {
   return <RNText style={[typography[variant], { color: toneColor[tone] }, style]} {...rest} />;
 }
-
-export const textStyles = StyleSheet.create({});

@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { View, TextInput, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, ScrollView, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
 import { Link, router } from 'expo-router';
 import { Text } from '../../components/ui/Text';
 import { Button } from '../../components/ui/Button';
-import { colors, radii, spacing } from '../../components/ui/theme';
+import { LabeledInput } from '../../components/forms/LabeledInput';
+import { colors, spacing } from '../../components/ui/theme';
 import { signIn } from '../../services/supabase/authService';
 
 export default function SignIn() {
@@ -26,7 +27,8 @@ export default function SignIn() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.container}>
       <View style={styles.header}>
         <Text variant="display">Group Finance</Text>
         <Text variant="body" tone="secondary">
@@ -35,18 +37,20 @@ export default function SignIn() {
       </View>
 
       <View style={styles.form}>
-        <TextInput
-          style={styles.input}
-          placeholder="Email"
+        <LabeledInput
+          label="Email"
+          autoComplete="email"
+          placeholder="you@example.com"
           placeholderTextColor={colors.textTertiary}
           autoCapitalize="none"
           keyboardType="email-address"
           value={email}
           onChangeText={setEmail}
         />
-        <TextInput
-          style={styles.input}
-          placeholder="Password"
+        <LabeledInput
+          label="Password"
+          autoComplete="current-password"
+          placeholder="Your password"
           placeholderTextColor={colors.textTertiary}
           secureTextEntry
           value={password}
@@ -62,26 +66,17 @@ export default function SignIn() {
 
       <Link href="/(auth)/sign-up" asChild>
         <Text variant="body" tone="accent" style={styles.link}>
-          New club? Create an account
+          New here? Create an account
         </Text>
       </Link>
+    </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background, padding: spacing.xl, justifyContent: 'center', gap: spacing.xxl },
+  container: { flexGrow: 1, width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: colors.background, padding: spacing.xl, justifyContent: 'center', gap: spacing.xxl },
   header: { gap: spacing.xs },
   form: { gap: spacing.md },
-  input: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    fontSize: 15,
-    color: colors.textPrimary,
-  },
   link: { textAlign: 'center' },
 });

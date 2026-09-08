@@ -15,11 +15,14 @@ export default function RootLayout() {
             <Stack.Screen name="(auth)" />
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="club-create" options={{ presentation: 'modal', headerShown: false }} />
-            <Stack.Screen name="contribution" options={{ presentation: 'modal', headerShown: false }} />
-            <Stack.Screen name="transaction" options={{ presentation: 'modal', headerShown: false }} />
-            <Stack.Screen name="valuation" options={{ presentation: 'modal', headerShown: false }} />
-            <Stack.Screen name="meeting" options={{ presentation: 'modal', headerShown: false }} />
-            <Stack.Screen name="decision" options={{ presentation: 'modal', headerShown: false }} />
+            <Stack.Screen name="contribution/new" options={{ presentation: 'modal', headerShown: false }} />
+            <Stack.Screen name="contribution/[id]" options={{ presentation: 'modal', headerShown: false }} />
+            <Stack.Screen name="transaction/new" options={{ presentation: 'modal', headerShown: false }} />
+            <Stack.Screen name="transaction/[id]" options={{ presentation: 'modal', headerShown: false }} />
+            <Stack.Screen name="valuation/new" options={{ presentation: 'modal', headerShown: false }} />
+            <Stack.Screen name="meeting/new" options={{ presentation: 'modal', headerShown: false }} />
+            <Stack.Screen name="decision/new" options={{ presentation: 'modal', headerShown: false }} />
+            <Stack.Screen name="decision/[id]" options={{ presentation: 'modal', headerShown: false }} />
           </Stack>
         </ActiveClubProvider>
       </AuthProvider>

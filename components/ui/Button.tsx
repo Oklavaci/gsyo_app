@@ -16,6 +16,8 @@ export function Button({ label, onPress, variant = 'primary', disabled, loading,
   const isDisabled = disabled || loading;
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: Boolean(isDisabled), busy: Boolean(loading) }}
       onPress={onPress}
       disabled={isDisabled}
       style={({ pressed }) => [
@@ -31,7 +33,7 @@ export function Button({ label, onPress, variant = 'primary', disabled, loading,
       {loading ? (
         <ActivityIndicator color={variant === 'secondary' ? colors.accent : '#fff'} />
       ) : (
-        <Text variant="bodyMedium" style={variant === 'secondary' ? { color: colors.accent } : { color: '#fff' }}>
+        <Text variant="bodyMedium" style={variant === 'secondary' ? { color: colors.accent, textAlign: 'center' } : { color: '#fff', textAlign: 'center' }}>
           {label}
         </Text>
       )}
@@ -41,6 +43,7 @@ export function Button({ label, onPress, variant = 'primary', disabled, loading,
 
 const styles = StyleSheet.create({
   base: {
+    minHeight: 48,
     borderRadius: radii.md,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,

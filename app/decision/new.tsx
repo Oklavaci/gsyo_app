@@ -3,6 +3,7 @@ import { View, TextInput, StyleSheet, ScrollView, Pressable } from 'react-native
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from '../../components/ui/Text';
+import { FormHeader } from '../../components/ui/FormHeader';
 import { Button } from '../../components/ui/Button';
 import { colors, radii, spacing } from '../../components/ui/theme';
 import { useAuth } from '../../hooks/useAuth';
@@ -80,19 +81,19 @@ export default function NewDecision() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text variant="h1">New decision</Text>
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        <FormHeader title="New decision" />
         <Text variant="body" tone="secondary">
           Eligible members will vote YES/NO/ABSTAIN. It&apos;s approved once YES votes reach the required percentage of
           all active members.
         </Text>
 
         <Field label="Title">
-          <TextInput style={styles.input} value={title} onChangeText={setTitle} placeholderTextColor={colors.textTertiary} />
+          <TextInput accessibilityLabel="Title" style={styles.input} value={title} onChangeText={setTitle} placeholderTextColor={colors.textTertiary} />
         </Field>
 
         <Field label="Description (optional)">
-          <TextInput
+          <TextInput accessibilityLabel="Description (optional)"
             style={[styles.input, styles.multiline]}
             value={description}
             onChangeText={setDescription}
@@ -117,7 +118,7 @@ export default function NewDecision() {
         ) : null}
 
         <Field label="Required approval (% of active members)">
-          <TextInput
+          <TextInput accessibilityLabel="Required approval (% of active members)"
             style={styles.input}
             value={requiredApprovalPercentage}
             onChangeText={setRequiredApprovalPercentage}
@@ -169,7 +170,7 @@ function Segmented<T extends string | null>({
   return (
     <View style={styles.segmented}>
       {options.map((opt, i) => (
-        <Pressable key={opt ?? `none-${i}`} onPress={() => onChange(opt)} style={[styles.segment, value === opt && styles.segmentActive]}>
+        <Pressable accessibilityRole="button" accessibilityState={{ selected: value === opt }} key={opt ?? `none-${i}`} onPress={() => onChange(opt)} style={[styles.segment, value === opt && styles.segmentActive]}>
           <Text variant="caption" tone={value === opt ? 'accent' : 'secondary'}>
             {labelFor ? labelFor(opt) : opt}
           </Text>
@@ -181,8 +182,9 @@ function Segmented<T extends string | null>({
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg },
+  content: { width: '100%', maxWidth: 680, alignSelf: 'center', padding: spacing.lg, gap: spacing.lg },
   input: {
+    minHeight: 48,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     backgroundColor: colors.surface,
@@ -194,7 +196,7 @@ const styles = StyleSheet.create({
   },
   multiline: { minHeight: 80, textAlignVertical: 'top' },
   segmented: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  segment: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radii.sm, backgroundColor: colors.surfaceMuted },
+  segment: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radii.sm, backgroundColor: colors.surfaceMuted },
   segmentActive: { backgroundColor: colors.accentSoft },
   presetRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   presetChip: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radii.sm, backgroundColor: colors.surfaceMuted },

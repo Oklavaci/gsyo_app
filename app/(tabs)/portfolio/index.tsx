@@ -2,6 +2,7 @@ import React, { useCallback } from 'react';
 import { View, StyleSheet, ActivityIndicator } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Screen } from '../../../components/ui/Screen';
+import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { Text } from '../../../components/ui/Text';
 import { ClubHeader } from '../../../components/cards/ClubHeader';
@@ -70,15 +71,13 @@ export default function PortfolioScreen() {
                   : 'No valuation recorded yet — prices default to cost'}
               </Text>
               {isManager ? (
-                <Text variant="caption" tone="accent" onPress={() => router.push('/valuation/new')}>
-                  Record valuation
-                </Text>
+                <Button label="Update asset prices" onPress={() => router.push('/valuation/new')} />
               ) : null}
             </View>
           </Card>
 
           <Card>
-            <Text variant="h2">Asset Allocation</Text>
+            <Text variant="h2">Asset allocation</Text>
             {summary.allocation.length === 0 ? (
               <Text variant="body" tone="secondary">
                 No positions recorded yet.
@@ -102,7 +101,7 @@ export default function PortfolioScreen() {
           </Card>
 
           <Card>
-            <Text variant="h2">Current Positions</Text>
+            <Text variant="h2">Holdings</Text>
             {summary.positions.length === 0 ? (
               <Text variant="body" tone="secondary">
                 Nothing held yet.
@@ -113,7 +112,7 @@ export default function PortfolioScreen() {
                   <View style={{ flex: 1 }}>
                     <Text variant="bodyMedium">{p.assets.symbol}</Text>
                     <Text variant="caption" tone="tertiary">
-                      {ASSET_CLASS_LABEL[p.assets.asset_class] ?? p.assets.asset_class} · {p.quantity} units @ {formatTRY(p.average_cost, { withCents: true })}
+                      {ASSET_CLASS_LABEL[p.assets.asset_class] ?? p.assets.asset_class} · {Number(p.quantity).toLocaleString('en-GB', { maximumFractionDigits: 6 })} units @ {formatTRY(p.average_cost, { withCents: true })}
                     </Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
@@ -129,10 +128,9 @@ export default function PortfolioScreen() {
           </Card>
 
           <Card>
-            <Text variant="h2">Annual Profit Distribution (Estimate)</Text>
+            <Text variant="h2">Distribution estimate</Text>
             <Text variant="caption" tone="tertiary">
-              Realized gains, dividends and interest only — unrealized (mark-to-market) gains are never distributable.
-              Not yet approved or paid; an Admin records the final distribution separately.
+              Based on realized profit and available cash. This estimate is not an approved or paid distribution.
             </Text>
             <View style={styles.distributionRow}>
               <Text variant="body" tone="secondary">
@@ -168,11 +166,7 @@ export default function PortfolioScreen() {
             </View>
           </Card>
 
-          {isManager ? (
-            <Text variant="caption" tone="tertiary" style={{ textAlign: 'center' }}>
-              As Portfolio Manager, use the Activity tab to record a new BUY, SELL, or other transaction.
-            </Text>
-          ) : null}
+
         </>
       ) : null}
     </Screen>
@@ -181,19 +175,20 @@ export default function PortfolioScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xxl },
-  valuationHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  valuationHeaderRow: { gap: spacing.md },
   allocationRow: { gap: spacing.xs },
   allocationBarTrack: { height: 6, borderRadius: 3, backgroundColor: colors.surfaceMuted, overflow: 'hidden' },
   allocationBarFill: { height: 6, borderRadius: 3, backgroundColor: colors.accent },
   allocationLabelRow: { flexDirection: 'row', justifyContent: 'space-between' },
   positionRow: {
+    gap: spacing.md,
     flexDirection: 'row',
     justifyContent: 'space-between',
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.divider,
     paddingTop: spacing.sm,
   },
-  distributionRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  distributionRow: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm },
   distributionHighlight: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.divider,

@@ -3,6 +3,7 @@ import { View, TextInput, StyleSheet, ScrollView, Pressable } from 'react-native
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from '../../components/ui/Text';
+import { FormHeader } from '../../components/ui/FormHeader';
 import { Button } from '../../components/ui/Button';
 import { colors, radii, spacing } from '../../components/ui/theme';
 import { useAuth } from '../../hooks/useAuth';
@@ -28,6 +29,7 @@ export default function NewTransaction() {
   const [tax, setTax] = useState('');
   const [otherFees, setOtherFees] = useState('');
   const [notes, setNotes] = useState('');
+  const [showCosts, setShowCosts] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -80,8 +82,8 @@ export default function NewTransaction() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text variant="h1">Record transaction</Text>
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        <FormHeader title="Record transaction" />
 
         <Field label="Type">
           <Segmented options={TRANSACTION_TYPES} value={transactionType} onChange={(v) => setTransactionType(v as TransactionType)} />
@@ -92,44 +94,49 @@ export default function NewTransaction() {
         </Field>
 
         <Field label="Symbol">
-          <TextInput style={styles.input} value={symbol} onChangeText={setSymbol} autoCapitalize="characters" placeholder="e.g. ASELS" placeholderTextColor={colors.textTertiary} />
+          <TextInput accessibilityLabel="Symbol" style={styles.input} value={symbol} onChangeText={setSymbol} autoCapitalize="characters" placeholder="e.g. ASELS" placeholderTextColor={colors.textTertiary} />
         </Field>
 
         <Field label="Name (optional)">
-          <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="Asset name" placeholderTextColor={colors.textTertiary} />
+          <TextInput accessibilityLabel="Name (optional)" style={styles.input} value={name} onChangeText={setName} placeholder="Asset name" placeholderTextColor={colors.textTertiary} />
         </Field>
 
         {isBuyOrSell ? (
           <>
             <Field label="Quantity">
-              <TextInput style={styles.input} value={quantity} onChangeText={setQuantity} keyboardType="decimal-pad" placeholderTextColor={colors.textTertiary} />
+              <TextInput accessibilityLabel="Quantity" style={styles.input} value={quantity} onChangeText={setQuantity} keyboardType="decimal-pad" placeholderTextColor={colors.textTertiary} />
             </Field>
             <Field label="Unit price (TRY)">
-              <TextInput style={styles.input} value={unitPrice} onChangeText={setUnitPrice} keyboardType="decimal-pad" placeholderTextColor={colors.textTertiary} />
+              <TextInput accessibilityLabel="Unit price (TRY)" style={styles.input} value={unitPrice} onChangeText={setUnitPrice} keyboardType="decimal-pad" placeholderTextColor={colors.textTertiary} />
             </Field>
           </>
         ) : (
           <Field label="Amount (TRY)">
-            <TextInput style={styles.input} value={grossAmount} onChangeText={setGrossAmount} keyboardType="decimal-pad" placeholderTextColor={colors.textTertiary} />
+            <TextInput accessibilityLabel="Amount (TRY)" style={styles.input} value={grossAmount} onChangeText={setGrossAmount} keyboardType="decimal-pad" placeholderTextColor={colors.textTertiary} />
           </Field>
         )}
 
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: showCosts }} onPress={() => setShowCosts(!showCosts)} style={styles.costToggle}>
+          <Text variant="bodyMedium" tone="accent">{showCosts ? '−' : '+'} Commission, tax and fees (optional)</Text>
+        </Pressable>
+        {showCosts ? <>
         <Field label="Commission (TRY)">
-          <TextInput style={styles.input} value={commission} onChangeText={setCommission} keyboardType="decimal-pad" placeholderTextColor={colors.textTertiary} />
+          <TextInput accessibilityLabel="Commission (TRY)" style={styles.input} value={commission} onChangeText={setCommission} keyboardType="decimal-pad" placeholderTextColor={colors.textTertiary} />
         </Field>
         <Field label="Tax (TRY)">
-          <TextInput style={styles.input} value={tax} onChangeText={setTax} keyboardType="decimal-pad" placeholderTextColor={colors.textTertiary} />
+          <TextInput accessibilityLabel="Tax (TRY)" style={styles.input} value={tax} onChangeText={setTax} keyboardType="decimal-pad" placeholderTextColor={colors.textTertiary} />
         </Field>
         <Field label="Other fees (TRY)">
-          <TextInput style={styles.input} value={otherFees} onChangeText={setOtherFees} keyboardType="decimal-pad" placeholderTextColor={colors.textTertiary} />
+          <TextInput accessibilityLabel="Other fees (TRY)" style={styles.input} value={otherFees} onChangeText={setOtherFees} keyboardType="decimal-pad" placeholderTextColor={colors.textTertiary} />
         </Field>
+        </> : null}
         <Field label="Notes (optional)">
-          <TextInput style={styles.input} value={notes} onChangeText={setNotes} placeholderTextColor={colors.textTertiary} />
+          <TextInput accessibilityLabel="Notes (optional)" style={styles.input} value={notes} onChangeText={setNotes} placeholderTextColor={colors.textTertiary} />
         </Field>
 
         {error ? <Text tone="negative">{error}</Text> : null}
 
-        <Button label="Record transaction" onPress={handleSubmit} loading={submitting} disabled={!symbol} />
+        <Button label="Record transaction" onPress={handleSubmit} loading={submitting} disabled={!symbol.trim() || (isBuyOrSell ? !Number.isFinite(Number(quantity)) || Number(quantity) <= 0 || !Number.isFinite(Number(unitPrice)) || Number(unitPrice) <= 0 : !Number.isFinite(Number(grossAmount)) || Number(grossAmount) <= 0)} />
         <Button label="Cancel" variant="secondary" onPress={() => router.back()} />
       </ScrollView>
     </SafeAreaView>
@@ -151,7 +158,7 @@ function Segmented<T extends string>({ options, value, onChange }: { options: T[
   return (
     <View style={styles.segmented}>
       {options.map((opt) => (
-        <Pressable key={opt} onPress={() => onChange(opt)} style={[styles.segment, value === opt && styles.segmentActive]}>
+        <Pressable accessibilityRole="button" accessibilityState={{ selected: value === opt }} key={opt} onPress={() => onChange(opt)} style={[styles.segment, value === opt && styles.segmentActive]}>
           <Text variant="caption" tone={value === opt ? 'accent' : 'secondary'}>
             {opt}
           </Text>
@@ -163,8 +170,9 @@ function Segmented<T extends string>({ options, value, onChange }: { options: T[
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg },
+  content: { width: '100%', maxWidth: 680, alignSelf: 'center', padding: spacing.lg, gap: spacing.lg },
   input: {
+    minHeight: 48,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     backgroundColor: colors.surface,
@@ -174,7 +182,8 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: colors.textPrimary,
   },
+  costToggle: { minHeight: 48, justifyContent: 'center' },
   segmented: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  segment: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radii.sm, backgroundColor: colors.surfaceMuted },
-  segmentActive: { backgroundColor: colors.accentSoft },
+  segment: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radii.sm, backgroundColor: colors.surfaceMuted },
+  segmentActive: { backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.accent },
 });

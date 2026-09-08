@@ -20,14 +20,14 @@ const KIND_ICON: Record<string, string> = {
 export function ActivityRow({ item, onPress }: { item: ActivityItem; onPress?: () => void }) {
   const isPositive = !item.isNegativeCashflow;
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+    <Pressable accessibilityRole={onPress ? 'button' : undefined} disabled={!onPress} onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       <View style={styles.iconWrap}>
         <Text variant="bodyMedium" tone="secondary">
           {KIND_ICON[item.kind] ?? '•'}
         </Text>
       </View>
       <View style={{ flex: 1 }}>
-        <Text variant="bodyMedium">{item.title}</Text>
+        <Text variant="bodyMedium">{item.title.replace(item.kind, item.kind.charAt(0) + item.kind.slice(1).toLowerCase())}</Text>
         <Text variant="caption" tone="tertiary">
           {new Date(item.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}
           {item.subtitle ? ` · ${item.subtitle}` : ''}
