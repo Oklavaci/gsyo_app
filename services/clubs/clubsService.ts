@@ -152,6 +152,13 @@ export interface InviteMemberInput {
 }
 
 export async function inviteMember(input: InviteMemberInput): Promise<MembershipRow> {
+  // There is no separate "accept invitation" flow anywhere in this app —
+  // an invited member's status must reach ACTIVE some other way, or they
+  // can never satisfy owns_membership() (which requires status = 'ACTIVE'
+  // exactly, not 'INVITED') and so can never record their own
+  // contribution, vote, or approve a protocol. Matches the onboarding
+  // wizard's own description: invited members "see this club next time
+  // they sign in" — immediate access, not a pending state.
   const { data, error } = await supabase
     .from('memberships')
     .insert({
@@ -159,7 +166,7 @@ export async function inviteMember(input: InviteMemberInput): Promise<Membership
       user_id: input.userId,
       role: input.role ?? 'MEMBER',
       is_admin: input.isAdmin ?? false,
-      status: 'INVITED',
+      status: 'ACTIVE',
       join_date: input.joinDate,
     })
     .select('*')
