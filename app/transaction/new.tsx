@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, TextInput, StyleSheet, ScrollView, Pressable, Alert } from 'react-native';
+import { View, TextInput, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from '../../components/ui/Text';
@@ -65,7 +65,7 @@ export default function NewTransaction() {
           amount,
         });
         if (!validation.allowed) {
-          Alert.alert('Transaction Rejected', validation.violations.map((v) => v.message).join('\n\n'));
+          setError(`Transaction rejected: ${validation.violations.map((v) => v.message).join(' ')}`);
           setSubmitting(false);
           return;
         }
@@ -89,7 +89,7 @@ export default function NewTransaction() {
       router.back();
     } catch (e) {
       if (e instanceof MandateViolationError) {
-        Alert.alert('Transaction Rejected', e.result.violations.map((v) => v.message).join('\n\n'));
+        setError(`Transaction rejected: ${e.result.violations.map((v) => v.message).join(' ')}`);
       } else {
         setError(e instanceof Error ? e.message : 'Failed to record transaction');
       }

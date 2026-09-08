@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { View, StyleSheet, ActivityIndicator } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Screen } from '../../../components/ui/Screen';
 import { Card } from '../../../components/ui/Card';
 import { Text } from '../../../components/ui/Text';
@@ -14,6 +14,11 @@ import { spacing } from '../../../components/ui/theme';
 export default function ActivityScreen() {
   const { activeClub, isLoading: clubLoading, isManager } = useActiveClub();
   const { items, isLoading, error, refresh } = useActivityFeed();
+
+  // A transaction/contribution recorded elsewhere (or by this Manager a
+  // moment ago) must show up here on return — refetch whenever this tab
+  // regains focus, not just on pull-to-refresh.
+  useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
 
   if (clubLoading) {
     return (
