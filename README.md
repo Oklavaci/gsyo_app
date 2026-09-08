@@ -4,6 +4,10 @@ A mobile app for private investment clubs: member contributions, unit-based owne
 
 This app records club activity; it does not move money or execute trades. Investment mandates are informational reminders and do not block manager activity.
 
+<img width="1500" height="750" alt="ChatGPT Image 8 Eyl 2026 22_33_59" src="https://github.com/user-attachments/assets/dae9ee12-198e-4a42-a828-b7a036bc2e6b" />
+
+
+
 ## Run locally
 
 Use Node.js 22.13 or newer and npm. From the project directory:
