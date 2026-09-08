@@ -60,6 +60,16 @@ export async function createFullClub(draft: ClubOnboardingDraft, creatorUserId: 
     createdByUserId: creatorUserId,
   });
 
+  const { data: founderMembership, error: founderMembershipError } = await supabase
+    .from('memberships')
+    .select('id')
+    .eq('club_id', club.id)
+    .eq('user_id', creatorUserId)
+    .single();
+  if (founderMembershipError || !founderMembership) {
+    throw new ClubsServiceError(`createFullClub (founder membership lookup): ${founderMembershipError?.message ?? 'not found'}`);
+  }
+
   // 1. Members (creator's own ACTIVE admin membership already exists from createClub).
   const invitedMembershipByEmail = new Map<string, string>();
   for (const m of draft.members) {
@@ -97,12 +107,17 @@ export async function createFullClub(draft: ClubOnboardingDraft, creatorUserId: 
   });
   await activateMandate(club.id, mandate.id, draft.startDate, creatorUserId);
 
-  // 4. Manager selection.
+  // 4. Manager selection. null managerEmail means the founder remains
+  // manager (see useClubOnboarding.tsx) — that case must still promote the
+  // founder's own membership to MANAGER, not just skip the step, since
+  // createClub() only ever creates it as MEMBER/is_admin.
   if (draft.managerEmail) {
     const membershipId = invitedMembershipByEmail.get(draft.managerEmail);
     if (membershipId) {
       await setManager(club.id, membershipId, creatorUserId);
     }
+  } else {
+    await setManager(club.id, founderMembership.id, creatorUserId);
   }
 
   // 5. Profit distribution rules.
@@ -123,15 +138,7 @@ export async function createFullClub(draft: ClubOnboardingDraft, creatorUserId: 
     createdByUserId: creatorUserId,
   });
 
-  const { data: founderMembership } = await supabase
-    .from('memberships')
-    .select('id')
-    .eq('club_id', club.id)
-    .eq('user_id', creatorUserId)
-    .single();
-  if (founderMembership) {
-    await approveProtocol({ clubId: club.id, protocolId: protocol.id, memberId: founderMembership.id, approvingUserId: creatorUserId });
-  }
+  await approveProtocol({ clubId: club.id, protocolId: protocol.id, memberId: founderMembership.id, approvingUserId: creatorUserId });
   await activateProtocol({ clubId: club.id, protocolId: protocol.id, effectiveDate: draft.startDate, actingUserId: creatorUserId });
 
   // 7. Activate the club.
