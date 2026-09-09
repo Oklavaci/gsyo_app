@@ -8,10 +8,6 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
-    "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "com.gsyofinance.app"
-    },
     "android": {
       "package": "com.gsyofinance.app",
       "adaptiveIcon": {

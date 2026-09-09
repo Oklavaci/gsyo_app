@@ -13,16 +13,6 @@
       "env": {
         "EXPO_PUBLIC_DEV_MODE": "false"
       }
-    },
-    "ios-release": {
-      "distribution": "store",
-      "environment": "preview",
-      "env": {
-        "EXPO_PUBLIC_DEV_MODE": "false"
-      },
-      "ios": {
-        "autoIncrement": true
-      }
     }
   }
 }
