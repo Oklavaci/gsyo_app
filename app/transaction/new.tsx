@@ -82,7 +82,7 @@ export default function NewTransaction() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <FormHeader title="Record transaction" />
 
         <Field label="Type">

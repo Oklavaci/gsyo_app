@@ -107,7 +107,7 @@ export default function NewValuation() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <FormHeader title="Record valuation" />
         <Text variant="body" tone="secondary">
           Enter today&apos;s price for every position the club currently holds. Cash is pulled automatically from the

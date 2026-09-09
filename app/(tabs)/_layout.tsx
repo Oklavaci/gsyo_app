@@ -1,11 +1,13 @@
 import React from 'react';
 import { Tabs, Redirect } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TabIcon } from '../../components/ui/TabIcon';
 import { useAuth } from '../../hooks/useAuth';
 import { colors } from '../../components/ui/theme';
 
 export default function TabsLayout() {
   const { session, isLoading } = useAuth();
+  const insets = useSafeAreaInsets();
 
   if (!isLoading && !session) {
     return <Redirect href="/(auth)/sign-in" />;
@@ -17,7 +19,7 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textTertiary,
-        tabBarStyle: { borderTopColor: colors.border, backgroundColor: colors.surface, minHeight: 68, paddingTop: 8, paddingBottom: 8 },
+        tabBarStyle: { borderTopColor: colors.border, backgroundColor: colors.surface, height: 60 + Math.max(insets.bottom, 8), paddingTop: 8, paddingBottom: Math.max(insets.bottom, 8) },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
         tabBarHideOnKeyboard: true,
       }}

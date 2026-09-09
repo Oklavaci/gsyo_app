@@ -25,3 +25,9 @@ Condensed project history:
 - Made investment mandates informational by product decision.
 
 These entries summarize implementation history, not a claim that every live-database path is verified.
+
+## iPhone compatibility follow-up — 2026-09-09
+
+- Added an iOS store/TestFlight build profile with demo mode disabled.
+- Accounted for the iPhone home indicator in bottom navigation.
+- Enabled iOS keyboard inset adjustment in entry forms and the club wizard.

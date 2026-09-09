@@ -112,3 +112,17 @@ Download the completed APK from the EAS build page on your Android phone and all
 The UI has been refined, but the whole application is not yet certified production-ready. Outstanding checks include demo-fixture reconciliation, live Supabase authorization/persistence tests and testing the APK on an Android device. Financial writes span multiple service calls; concurrency/atomicity needs a separate backend review.
 
 See [verification notes](docs/UI_REFINEMENT_REPORT.md) and the [changelog](CHANGELOG.md). Earlier audit reports are archived for context, not evidence of current verification.
+
+## iPhone / iOS
+
+The shared React Native app targets iPhone as well as Android (Expo SDK 57 requires iOS 16.4 or later). Forms adjust their scroll area for the iOS keyboard, and the bottom navigation reserves the home-indicator safe area.
+
+For TestFlight/App Store distribution, use an Apple Developer Program account and signing credentials:
+
+```powershell
+npx eas-cli build --platform ios --profile ios-release
+# After a successful signed build, submit when ready:
+npx eas-cli submit --platform ios
+```
+
+The ios-release profile uses the existing EAS preview environment for Supabase configuration, disables demo mode, and increments the iOS build number. A signed iOS build and a real-device test are required before claiming verified iPhone support. APK files cannot be installed on iPhones. Cloud iOS builds can be started from Windows; running Apple's iOS Simulator locally requires macOS/Xcode.

@@ -22,7 +22,7 @@ interface Props {
 export function WizardStep({ step, totalSteps, title, subtitle, children, onNext, onBack, nextLabel = 'Continue', nextDisabled, nextLoading, error }: Props) {
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <Text variant="label" tone="tertiary">
           STEP {step} OF {totalSteps}
         </Text>

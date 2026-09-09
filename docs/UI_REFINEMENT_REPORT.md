@@ -66,3 +66,8 @@ npx expo start --web --localhost --port 8098
 ```
 
 Open http://localhost:8098/home. The current preview remains running on that port. Stop with Ctrl+C when finished. To restore normal mode in the same terminal, remove the override with the first command above and restart the server. This report describes the UI verification checkpoint before the subsequent repository publication and APK release.
+
+## iPhone follow-up — 9 September 2026
+
+Added an iOS TestFlight/store build profile, safe-area-aware bottom navigation and automatic iOS keyboard insets for forms. Verified: npm run typecheck; npx eslint .; npm test -- --runInBand (73 tests); npx expo export --platform ios --output-dir dist/ios-verification (passed, 23 assets). This checks the JS bundle, not native compilation or execution on an iPhone. No signed iOS build was attempted because an Apple Developer account is not yet available.
+

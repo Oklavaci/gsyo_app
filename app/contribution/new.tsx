@@ -74,7 +74,7 @@ export default function NewContribution() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <FormHeader title="Record contribution" />
         <Text variant="body" tone="secondary">
           {canRecordForOthers

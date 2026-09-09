@@ -57,7 +57,7 @@ export default function NewMeeting() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+      <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <FormHeader title="Schedule meeting" />
         <LabeledInput label="Title" placeholder="e.g. Monthly club review" placeholderTextColor={colors.textTertiary} value={title} onChangeText={setTitle} />
         <LabeledInput label="Date (YYYY-MM-DD)" placeholder="2026-10-01" placeholderTextColor={colors.textTertiary} value={date} onChangeText={setDate} />
